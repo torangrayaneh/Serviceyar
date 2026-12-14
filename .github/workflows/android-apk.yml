@@ -492,7 +492,8 @@ jobs:
                   }
               }
           }
-          KOTLIN      - name: Apply ServiceYar launcher icon
+          KOTLIN
+      - name: Apply ServiceYar launcher icon
         working-directory: ServiceYar
         run: |
           python3 -m pip install --quiet cairosvg pillow
