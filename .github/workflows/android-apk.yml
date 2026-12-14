@@ -682,22 +682,9 @@ jobs:
               "interval days state"
           )
           replace_once(
-              '                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+              '                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)',
+              """                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                           OutlinedTextField(value = intervalDays, onValueChange = { intervalDays = normalizeDigits(it).take(4) }, label = { Text("فاصله هشدار زمانی (روز)") }, supportingText = { Text("مثلاً ۳۰، ۶۰، ۹۰ یا ۱۸۰ روز؛ صفر یعنی غیرفعال") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              listOf("30", "60", "90", "180").forEach { days ->
-                                  AssistChip(onClick = { intervalDays = days }, label = { Text("$days روز") })
-                              }
-                          }
-                          Text(
-                              "موعد هشدار زمانی: " + if ((normalizeDigits(intervalDays).toIntOrNull() ?: 0) > 0)
-                                  serviceDateLabel(System.currentTimeMillis() + (normalizeDigits(intervalDays).toLongOrNull() ?: 0L) * 86_400_000L)
-                              else "غیرفعال",
-                              color = Teal,
-                              fontSize = 12.sp
-                          )',
-              """                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it).filter(Char::isDigit) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
-                          OutlinedTextField(value = intervalDays, onValueChange = { intervalDays = normalizeDigits(it).filter(Char::isDigit).take(4) }, label = { Text("فاصله هشدار زمانی (روز)") }, supportingText = { Text("مثلاً ۳۰، ۶۰، ۹۰ یا ۱۸۰ روز؛ صفر یعنی غیرفعال") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
                           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                               listOf("30", "60", "90", "180").forEach { days ->
                                   AssistChip(onClick = { intervalDays = days }, label = { Text("$days روز") })
@@ -745,7 +732,7 @@ jobs:
                           ) { Text(if (isSaving) "در حال ثبت..." else "ثبت سرویس", color = Ink) }"""
           s = s[:button_start] + new_button + s[button_end:]
           replace_once(
-              '                                          if (item.intervalKm > 0) Text("تعویض بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
+              '                                          if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
               '''                                          if (item.intervalKm > 0) Text("تعویض بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
                                           if (item.intervalDays > 0 && item.lastServiceAtMillis > 0L) {
                                               val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
