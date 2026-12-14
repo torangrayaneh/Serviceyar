@@ -733,7 +733,7 @@ jobs:
           s = s[:button_start] + new_button + s[button_end:]
           replace_once(
               '                          if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
-              '''                          if (item.intervalKm > 0) Text("تعویض بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
+              '''                          if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
                           if (item.intervalDays > 0 && item.lastServiceAtMillis > 0L) {
                               val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
                               val remaining = ((dueAt - System.currentTimeMillis()) / 86_400_000L).toInt()
