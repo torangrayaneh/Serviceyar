@@ -333,6 +333,8 @@ jobs:
           from pathlib import Path
           p = Path('app/src/main/java/ir/toranj/serviceyar/MainActivity.kt')
           s = p.read_text()
+          for color in ['Ink', 'Panel', 'Teal', 'Amber', 'Muted']:
+              s = s.replace('private val ' + color + ' =', 'val ' + color + ' =', 1)
           marker = '        })\n    }\n}'
           replacement = '        })\n        selectedVehicle?.let { id ->\n            vehicles.firstOrNull { it.id == id }?.let { vehicle -> VehicleServicesDialog(vehicle, db) { selectedVehicle = null } }\n        }\n    }\n}'
           if marker not in s: raise SystemExit('Could not locate app root insertion point')
