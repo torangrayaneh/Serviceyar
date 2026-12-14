@@ -20,6 +20,11 @@ jobs:
           gradle-version: '8.9'
       - name: Extract source
         run: tar -xJf ServiceYar-src.tar.xz
+      - name: Inspect vehicle plate form source
+        working-directory: ServiceYar
+        run: |
+          echo "=== Kotlin files containing plate fields ==="
+          grep -R -n -E 'شماره پلاک|plateNumber|licensePlate|پلاک' app/src/main --include='*.kt' || true
       - name: Fix Android build settings and service clicks
         working-directory: ServiceYar
         run: |
