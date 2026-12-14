@@ -548,7 +548,7 @@ jobs:
           gradle = Path("app/build.gradle.kts")
           g = gradle.read_text()
           if "work-runtime-ktx" not in g:
-              g, count = re.subn(r"dependencies\\s*\\{", 'dependencies {\\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', g, count=1)
+              g, count = re.subn(r"dependencies\s*\{", 'dependencies {\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', g, count=1)
               if count != 1:
                   raise SystemExit("Gradle dependencies block not found")
               gradle.write_text(g)
@@ -647,7 +647,7 @@ jobs:
 
           replace_once(
               "import androidx.compose.ui.Modifier",
-              "import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.platform.LocalContext\\nimport androidx.work.*\\nimport java.util.concurrent.TimeUnit\\nimport java.text.DateFormat\\nimport java.util.Date\\nimport java.util.Locale",
+              "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.platform.LocalContext\nimport androidx.work.*\nimport java.util.concurrent.TimeUnit\nimport java.text.DateFormat\nimport java.util.Date\nimport java.util.Locale",
               "service reminder imports"
           )
           replace_once(
@@ -672,12 +672,12 @@ jobs:
           )
           replace_once(
               "              val scope = rememberCoroutineScope()",
-              "              val scope = rememberCoroutineScope()\\n              val context = LocalContext.current",
+              "              val scope = rememberCoroutineScope()\n              val context = LocalContext.current",
               "reminder context"
           )
           replace_once(
               '              var interval by remember { mutableStateOf("5000") }',
-              '              var interval by remember { mutableStateOf("5000") }\\n              var intervalDays by remember { mutableStateOf("30") }',
+              '              var interval by remember { mutableStateOf("5000") }\n              var intervalDays by remember { mutableStateOf("30") }',
               "interval days state"
           )
           replace_once(
