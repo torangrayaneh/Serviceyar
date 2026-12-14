@@ -44,6 +44,45 @@ jobs:
               "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nprivate fun HistoryScreen"
           )
           p.write_text(s)
+          # Make each maintenance service card respond to taps and show its service details.
+          s = p.read_text()
+          s = s.replace(
+              'private fun ServiceCatalog(modifier: Modifier, vehicles: List<Vehicle>) {',
+              'private fun ServiceCatalog(modifier: Modifier, vehicles: List<Vehicle>) {\n    var selectedService by remember { mutableStateOf<Pair<String, String>?>(null) }'
+          )
+          s = s.replace(
+              'Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {\n                Row(Modifier.fillMaxWidth().padding(14.dp),',
+              'Surface(color = Panel, shape = RoundedCornerShape(16.dp), onClick = { selectedService = name to desc }) {\n                Row(Modifier.fillMaxWidth().padding(14.dp),'
+          )
+          s = s.replace(
+              '        }\n    }\n}\n\n@OptIn(ExperimentalMaterial3Api::class)',
+              '''        }
+          }
+          selectedService?.let { (name, desc) ->
+              AlertDialog(
+                  onDismissRequest = { selectedService = null },
+                  title = { Text(name) },
+                  text = {
+                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                          Text(desc)
+                          Text(
+                              if (vehicles.isEmpty()) "برای ثبت سرویس ابتدا از دکمه افزودن، خودرو ثبت کنید."
+                              else "برای ثبت تاریخ، کیلومتر و هزینه این سرویس، به بخش «سوابق» بروید.",
+                              color = Muted
+                          )
+                      }
+                  },
+                  confirmButton = {
+                      TextButton(onClick = { selectedService = null }) { Text("متوجه شدم") }
+                  }
+              )
+          }
+      }
+  }
+
+  @OptIn(ExperimentalMaterial3Api::class)'''
+          )
+          p.write_text(s)
           PY
       - name: Build debug APK
         working-directory: ServiceYar
