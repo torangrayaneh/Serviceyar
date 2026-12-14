@@ -137,17 +137,6 @@ jobs:
           old_call = '                OutlinedTextField(plate, { plate = it }, label = { Text("شماره پلاک") }, singleLine = true)'
           if old_call in s:
               s = s.replace(old_call, '                IranianPlateField(plate, { plate = it })', 1)
-          else:
-              s = s.replace('                IranianPlateField(plate, { plate = it })', '                IranianPlateField(plate, { plate = it })', 1)
-          old_display = 'Text("پلاک: ${v.plate.replace("|", "  •  ")}  •  ${v.make} ${v.model}"'
-          new_display = 'Text("پلاک: ${v.plate.replace("|", "  •  ")}  •  ${v.make} ${v.model}", textAlign = androidx.compose.ui.text.style.TextAlign.Left'
-          if old_display in s:
-              s = s.replace(old_display, new_display, 1)
-          marker = '@Composable\nprivate fun IranianPlateField'
-          start = s.find(marker)
-          end = s.find('\n@Composable\nprivate fun AddVehicleDialog', start)
-          if start < 0 or end < 0:
-              raise SystemExit("IranianPlateField function boundaries not found")
           component = r'''@Composable
           private fun IranianPlateField(value: String, onValueChange: (String) -> Unit) {
               val parts = value.split("|")
@@ -157,42 +146,23 @@ jobs:
               var city by remember(value) { mutableStateOf(parts.getOrElse(3) { "" }) }
               fun publish() = onValueChange(listOf(first, letter, middle, city).joinToString("|"))
               @Composable
-              fun PlateInputCell(
-                  text: String,
-                  onTextChange: (String) -> Unit,
-                  modifier: Modifier,
-                  numeric: Boolean = true,
-                  region: Boolean = false
-              ) {
+              fun PlateInputCell(text: String, onTextChange: (String) -> Unit, modifier: Modifier, numeric: Boolean = true, region: Boolean = false) {
                   Surface(
                       modifier = modifier.height(68.dp),
                       color = Color.White,
                       shape = RoundedCornerShape(8.dp),
                       border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))
                   ) {
-                      Column(
-                          modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 4.dp),
-                          horizontalAlignment = Alignment.CenterHorizontally,
-                          verticalArrangement = Arrangement.Center
-                      ) {
-                          if (region) {
-                              Text("ایران", color = Color(0xFF7B8490), fontSize = 9.sp, fontWeight = FontWeight.Medium)
-                          }
+                      Column(Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                          if (region) Text("ایران", color = Color(0xFF7B8490), fontSize = 9.sp, fontWeight = FontWeight.Medium)
                           Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                               androidx.compose.foundation.text.BasicTextField(
                                   value = text,
                                   onValueChange = onTextChange,
                                   modifier = Modifier.fillMaxWidth(),
                                   singleLine = true,
-                                  textStyle = androidx.compose.ui.text.TextStyle(
-                                      color = Color(0xFF20252B),
-                                      fontSize = 19.sp,
-                                      fontWeight = FontWeight.Bold,
-                                      textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                  ),
-                                  keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                      keyboardType = if (numeric) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Text
-                                  ),
+                                  textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF20252B), fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                  keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (numeric) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Text),
                                   cursorBrush = androidx.compose.ui.graphics.SolidColor(Teal)
                               )
                           }
@@ -201,30 +171,11 @@ jobs:
               }
               Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                   Text("شماره پلاک خودرو", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                  androidx.compose.runtime.CompositionLocalProvider(
-                      androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-                  ) {
-                      Surface(
-                          modifier = Modifier.fillMaxWidth(),
-                          color = Color(0xFFF4F5F7),
-                          shape = RoundedCornerShape(13.dp),
-                          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD0D5DC))
-                      ) {
-                          Row(
-                              modifier = Modifier.fillMaxWidth().padding(5.dp),
-                              verticalAlignment = Alignment.CenterVertically,
-                              horizontalArrangement = Arrangement.spacedBy(4.dp)
-                          ) {
-                              Surface(
-                                  modifier = Modifier.width(43.dp).height(68.dp),
-                                  color = Color(0xFF174A91),
-                                  shape = RoundedCornerShape(8.dp)
-                              ) {
-                                  Column(
-                                      modifier = Modifier.fillMaxSize().padding(3.dp),
-                                      horizontalAlignment = Alignment.CenterHorizontally,
-                                      verticalArrangement = Arrangement.SpaceEvenly
-                                  ) {
+                  androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                      Surface(Modifier.fillMaxWidth(), color = Color(0xFFF4F5F7), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD0D5DC))) {
+                          Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                              Surface(Modifier.width(43.dp).height(68.dp), color = Color(0xFF174A91), shape = RoundedCornerShape(8.dp)) {
+                                  Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                                       Text("🇮🇷", fontSize = 17.sp)
                                       Text("I.R.", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                       Text("IRAN", color = Color.White, fontSize = 8.sp)
@@ -243,7 +194,26 @@ jobs:
 
           '''
           component = "\n".join(line[10:] if line.startswith("          ") else line for line in component.splitlines()) + "\n"
-          s = s[:start] + component + s[end:]
+          marker = '@Composable\\nprivate fun IranianPlateField'
+          add_marker = '@Composable\\nprivate fun AddVehicleDialog'
+          start = s.find(marker)
+          if start >= 0:
+              end = s.find('\\n@Composable\\nprivate fun AddVehicleDialog', start)
+              if end < 0: raise SystemExit("AddVehicleDialog boundary not found")
+              s = s[:start] + component + s[end:]
+          else:
+              pos = s.find(add_marker)
+              if pos < 0: raise SystemExit("AddVehicleDialog insertion point not found")
+              s = s[:pos] + component + s[pos:]
+          lines = s.splitlines()
+          for i, line in enumerate(lines):
+              if 'پلاک:' in line and 'v.plate' in line:
+                  indent = line[:len(line)-len(line.lstrip())]
+                  lines[i] = indent + 'androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {'
+                  lines.insert(i+1, line)
+                  lines.insert(i+2, indent + '}')
+                  break
+          s = "\\n".join(lines) + "\\n"
           p.write_text(s)
           PY
       - name: Make vehicle form scroll above keyboard
