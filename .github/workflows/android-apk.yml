@@ -182,9 +182,9 @@ jobs:
                                   }
                               }
                               PlateInputCell(first, { first = it.filter(Char::isDigit).take(2); publish() }, Modifier.weight(1f))
-                              PlateInputCell(city, { city = it.filter(Char::isDigit).take(2); publish() }, Modifier.weight(1f), region = true)
-                              PlateInputCell(letter, { letter = it.filter { ch -> ch.isLetter() && ch.code in 0x0600..0x06FF }.take(1); publish() }, Modifier.weight(1.1f), numeric = false)
                               PlateInputCell(middle, { middle = it.filter(Char::isDigit).take(3); publish() }, Modifier.weight(1.25f))
+                              PlateInputCell(letter, { letter = it.filter { ch -> ch.isLetter() && ch.code in 0x0600..0x06FF }.take(1); publish() }, Modifier.weight(1.1f), numeric = false)
+                              PlateInputCell(city, { city = it.filter(Char::isDigit).take(2); publish() }, Modifier.weight(1f), region = true)
                           }
                       }
                   }
