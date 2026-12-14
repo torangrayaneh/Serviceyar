@@ -194,11 +194,11 @@ jobs:
 
           '''
           component = "\n".join(line[10:] if line.startswith("          ") else line for line in component.splitlines()) + "\n"
-          marker = '@Composable\\nprivate fun IranianPlateField'
-          add_marker = '@Composable\\nprivate fun AddVehicleDialog'
+          marker = '@Composable' + chr(10) + 'private fun IranianPlateField'
+          add_marker = '@Composable' + chr(10) + 'private fun AddVehicleDialog'
           start = s.find(marker)
           if start >= 0:
-              end = s.find('\\n@Composable\\nprivate fun AddVehicleDialog', start)
+              end = s.find(chr(10) + '@Composable' + chr(10) + 'private fun AddVehicleDialog', start)
               if end < 0: raise SystemExit("AddVehicleDialog boundary not found")
               s = s[:start] + component + s[end:]
           else:
@@ -213,7 +213,7 @@ jobs:
                   lines.insert(i+1, line)
                   lines.insert(i+2, indent + '}')
                   break
-          s = "\\n".join(lines) + "\\n"
+          s = chr(10).join(lines) + chr(10)
           p.write_text(s)
           PY
       - name: Make vehicle form scroll above keyboard
