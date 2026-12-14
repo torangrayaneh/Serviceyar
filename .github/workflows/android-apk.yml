@@ -124,11 +124,14 @@ jobs:
               target = root / "res" / folder
               target.mkdir(parents=True, exist_ok=True)
               image.resize((size,size), Image.Resampling.LANCZOS).save(target / "ic_launcher.png")
+          foreground = root / "res" / "drawable-nodpi"
+          foreground.mkdir(parents=True, exist_ok=True)
+          image.save(foreground / "ic_launcher_foreground.png")
           anydpi = root / "res" / "mipmap-anydpi-v26"
           anydpi.mkdir(parents=True, exist_ok=True)
           (anydpi / "ic_launcher.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@mipmap/ic_launcher"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
           </adaptive-icon>""")
           colors = root / "res" / "values"
           colors.mkdir(parents=True, exist_ok=True)
