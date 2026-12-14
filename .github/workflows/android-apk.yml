@@ -699,8 +699,8 @@ jobs:
                           )""",
               "time interval input"
           )
-          button_start = s.index("                          Button(\n                              onClick = {")
-          button_end = s.index("\n\n                          HorizontalDivider", button_start)
+          button_start = s.index("                Button(\n                    onClick = {")
+          button_end = s.index("\n\n                HorizontalDivider", button_start)
           new_button = """                          Button(
                               onClick = {
                                   if (!isSaving) {
