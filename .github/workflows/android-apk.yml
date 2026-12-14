@@ -108,6 +108,40 @@ jobs:
           s = s[:start] + replacement + s[end:]
           p.write_text(s)
           PY
+      - name: Apply ServiceYar launcher icon
+        working-directory: ServiceYar
+        run: |
+          python3 -m pip install --quiet cairosvg pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          import io
+          root = Path("app/src/main")
+          svg = Path("../branding/serviceyar-icon.svg").read_bytes()
+          image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg, output_width=512, output_height=512))).convert("RGBA")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              target = root / "res" / folder
+              target.mkdir(parents=True, exist_ok=True)
+              image.resize((size,size), Image.Resampling.LANCZOS).save(target / "ic_launcher.png")
+          anydpi = root / "res" / "mipmap-anydpi-v26"
+          anydpi.mkdir(parents=True, exist_ok=True)
+          (anydpi / "ic_launcher.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher"/>
+          </adaptive-icon>""")
+          colors = root / "res" / "values"
+          colors.mkdir(parents=True, exist_ok=True)
+          color_file = colors / "ic_launcher_background.xml"
+          color_file.write_text("""<resources><color name="ic_launcher_background">#07172E</color></resources>""")
+          manifest = root / "AndroidManifest.xml"
+          text = manifest.read_text()
+          import re
+          text, count = re.subn(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', text, count=1)
+          if count == 0:
+              text = text.replace("<application", '<application android:icon="@mipmap/ic_launcher"', 1)
+          manifest.write_text(text)
+          PY
       - name: Build debug APK
         working-directory: ServiceYar
         run: gradle --no-daemon assembleDebug
