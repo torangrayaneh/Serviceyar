@@ -538,6 +538,21 @@ jobs:
               }
           }
           KOTLIN
+      - name: Show saved maintenance records in global history
+        working-directory: ServiceYar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          s = p.read_text()
+          old = '    var chosen by remember { mutableStateOf<Long?>(null) }'
+          new = old + '\n    LaunchedEffect(vehicles) {\n        if (chosen == null && vehicles.isNotEmpty()) chosen = vehicles.first().id\n    }'
+          if old not in s:
+              raise SystemExit("HistoryScreen vehicle selection state not found")
+          if "LaunchedEffect(vehicles)" not in s:
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          PY
       - name: Apply ServiceYar launcher icon
         working-directory: ServiceYar
         run: |
