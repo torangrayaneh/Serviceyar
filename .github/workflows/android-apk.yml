@@ -328,7 +328,7 @@ jobs:
                   }
               }
           }
-KOTLIN
+          KOTLIN
           python3 - <<'PY'
           from pathlib import Path
           p = Path('app/src/main/java/ir/toranj/serviceyar/MainActivity.kt')
