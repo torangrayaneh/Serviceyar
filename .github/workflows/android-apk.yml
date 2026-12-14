@@ -548,12 +548,12 @@ jobs:
           gradle = Path("app/build.gradle.kts")
           g = gradle.read_text()
           if "work-runtime-ktx" not in g:
-              g, count = re.subn(r"dependencies\s*\{", 'dependencies {\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', g, count=1)
-              if count != 1: raise SystemExit("Gradle dependencies block not found")
+              g, count = re.subn(r"dependencies\\s*\\{", 'dependencies {\\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', g, count=1)
+              if count != 1:
+                  raise SystemExit("Gradle dependencies block not found")
               gradle.write_text(g)
 
-          models = Path("app/src/main/java/ir/toranj/serviceyar/data/Models.kt")
-          models.write_text("""package ir.toranj.serviceyar.data
+          Path("app/src/main/java/ir/toranj/serviceyar/data/Models.kt").write_text("""package ir.toranj.serviceyar.data
 
           import androidx.room.Entity
           import androidx.room.PrimaryKey
@@ -587,8 +587,7 @@ jobs:
           }
           """)
 
-          dbfile = Path("app/src/main/java/ir/toranj/serviceyar/data/AppDatabase.kt")
-          dbfile.write_text("""package ir.toranj.serviceyar.data
+          Path("app/src/main/java/ir/toranj/serviceyar/data/AppDatabase.kt").write_text("""package ir.toranj.serviceyar.data
 
           import android.content.Context
           import androidx.room.*
@@ -642,16 +641,17 @@ jobs:
           s = dialog.read_text()
           def replace_once(old, new, label):
               global s
-              if old not in s: raise SystemExit("Could not patch " + label)
+              if old not in s:
+                  raise SystemExit("Could not patch " + label)
               s = s.replace(old, new, 1)
 
           replace_once(
-              "import androidx.compose.ui.window.DialogProperties",
-              "import androidx.compose.ui.window.DialogProperties\nimport androidx.compose.ui.platform.LocalContext\nimport androidx.work.*\nimport java.util.concurrent.TimeUnit\nimport java.text.DateFormat\nimport java.util.Date\nimport java.util.Locale",
+              "import androidx.compose.ui.Modifier",
+              "import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.platform.LocalContext\\nimport androidx.work.*\\nimport java.util.concurrent.TimeUnit\\nimport java.text.DateFormat\\nimport java.util.Date\\nimport java.util.Locale",
               "service reminder imports"
           )
           replace_once(
-              "private fun normalizeDigits(value: String): String =",
+              "private fun serviceNormalizeDigits(value: String): String =",
               """private fun serviceDateLabel(epochMillis: Long): String =
               DateFormat.getDateInstance(DateFormat.MEDIUM, Locale("fa", "IR")).format(Date(epochMillis))
 
@@ -667,65 +667,90 @@ jobs:
               )
           }
 
-          private fun normalizeDigits(value: String): String =""",
+          private fun serviceNormalizeDigits(value: String): String =""",
               "reminder helpers"
           )
           replace_once(
               "              val scope = rememberCoroutineScope()",
-              "              val scope = rememberCoroutineScope()\n              val context = LocalContext.current",
+              "              val scope = rememberCoroutineScope()\\n              val context = LocalContext.current",
               "reminder context"
           )
           replace_once(
               '              var interval by remember { mutableStateOf("5000") }',
-              '              var interval by remember { mutableStateOf("5000") }\n              var intervalDays by remember { mutableStateOf("30") }',
+              '              var interval by remember { mutableStateOf("5000") }\\n              var intervalDays by remember { mutableStateOf("30") }',
               "interval days state"
           )
           replace_once(
-              '                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)',
-              """                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                          OutlinedTextField(value = intervalDays, onValueChange = { intervalDays = normalizeDigits(it).take(4) }, label = { Text("فاصله هشدار زمانی (روز)") }, supportingText = { Text("برای مثال ۳۰، ۶۰ یا ۹۰ روز؛ صفر یعنی غیرفعال") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+              '                          OutlinedTextField(value = interval, onValueChange = { interval = serviceNormalizeDigits(it).filter(Char::isDigit) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))',
+              """                          OutlinedTextField(value = interval, onValueChange = { interval = serviceNormalizeDigits(it).filter(Char::isDigit) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
+                          OutlinedTextField(value = intervalDays, onValueChange = { intervalDays = serviceNormalizeDigits(it).filter(Char::isDigit).take(4) }, label = { Text("فاصله هشدار زمانی (روز)") }, supportingText = { Text("مثلاً ۳۰، ۶۰، ۹۰ یا ۱۸۰ روز؛ صفر یعنی غیرفعال") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
                           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                               listOf("30", "60", "90", "180").forEach { days ->
                                   AssistChip(onClick = { intervalDays = days }, label = { Text("$days روز") })
                               }
                           }
                           Text(
-                              "موعد هشدار زمانی: " + if ((normalizeDigits(intervalDays).toIntOrNull() ?: 0) > 0)
-                                  serviceDateLabel(System.currentTimeMillis() + (normalizeDigits(intervalDays).toLongOrNull() ?: 0L) * 86_400_000L)
+                              "موعد هشدار زمانی: " + if ((serviceNormalizeDigits(intervalDays).toIntOrNull() ?: 0) > 0)
+                                  serviceDateLabel(System.currentTimeMillis() + (serviceNormalizeDigits(intervalDays).toLongOrNull() ?: 0L) * 86_400_000L)
                               else "غیرفعال",
                               color = Teal,
                               fontSize = 12.sp
                           )""",
               "time interval input"
           )
-          old_save = '                                                  db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = gap, intervalMonths = 0, cost = normalizeDigits(cost).toLongOrNull() ?: 0L, note = note))'
-          new_save = '''                                                  val days = normalizeDigits(intervalDays).toIntOrNull() ?: 0
-                                                  val savedAt = System.currentTimeMillis()
-                                                  val savedId = db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = gap, intervalMonths = 0, cost = normalizeDigits(cost).toLongOrNull() ?: 0L, note = note, intervalDays = days, lastServiceAtMillis = savedAt))
-                                                  if (days > 0) scheduleMaintenanceReminder(context, savedId, days.toLong() * 86_400_000L)'''
+          old_save = '''                          Button(onClick = {
+                              val km = serviceNormalizeDigits(odo).toIntOrNull() ?: 0
+                              val savedCost = serviceNormalizeDigits(cost).toLongOrNull() ?: 0L
+                              scope.launch(Dispatchers.IO) {
+                                  db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = serviceNormalizeDigits(interval).toIntOrNull() ?: 0, intervalMonths = 0, cost = savedCost, note = note))
+                                  db.vehicleDao().update(vehicle.copy(odometer = maxOf(vehicle.odometer, km)))
+                              }
+                              odo = next.toString(); date = ""; cost = ""; note = ""
+                          }, enabled = odo.isNotBlank() && interval.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Ink)) {'''
+          new_save = '''                          Button(onClick = {
+                              if (!isSaving) {
+                                  isSaving = true
+                                  val km = serviceNormalizeDigits(odo).toIntOrNull() ?: 0
+                                  val savedCost = serviceNormalizeDigits(cost).toLongOrNull() ?: 0L
+                                  val days = serviceNormalizeDigits(intervalDays).toIntOrNull() ?: 0
+                                  val savedAt = System.currentTimeMillis()
+                                  scope.launch {
+                                      try {
+                                          val savedId = withContext(Dispatchers.IO) {
+                                              val id = db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = serviceNormalizeDigits(interval).toIntOrNull() ?: 0, intervalMonths = 0, cost = savedCost, note = note, intervalDays = days, lastServiceAtMillis = savedAt))
+                                              db.vehicleDao().update(vehicle.copy(odometer = maxOf(vehicle.odometer, km)))
+                                              id
+                                          }
+                                          if (days > 0) scheduleMaintenanceReminder(context, savedId, days.toLong() * 86_400_000L)
+                                          onDismiss()
+                                      } finally {
+                                          isSaving = false
+                                      }
+                                  }
+                              }
+                          }, enabled = !isSaving && odo.isNotBlank() && interval.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Ink)) {'''
           replace_once(old_save, new_save, "saving and scheduling reminder")
           replace_once(
-              '                                              if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
-              '''                                              if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
-                                              if (item.intervalDays > 0 && item.lastServiceAtMillis > 0L) {
-                                                  val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
-                                                  val remaining = ((dueAt - System.currentTimeMillis()) / 86_400_000L).toInt()
-                                                  Text(
-                                                      "هشدار زمانی: ${serviceDateLabel(dueAt)} • " + when {
-                                                          remaining < 0 -> "سررسید گذشته"
-                                                          remaining == 0 -> "امروز"
-                                                          else -> "${serviceFaDigits(remaining.toString())} روز باقی‌مانده"
-                                                      },
-                                                      color = if (remaining <= 0) MaterialTheme.colorScheme.error else Teal,
-                                                      fontSize = 12.sp
-                                                  )
-                                              }''',
+              '                                          if (item.intervalKm > 0) Text("تعویض بعدی: ${serviceFaDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
+              '''                                          if (item.intervalKm > 0) Text("تعویض بعدی: ${serviceFaDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
+                                          if (item.intervalDays > 0 && item.lastServiceAtMillis > 0L) {
+                                              val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
+                                              val remaining = ((dueAt - System.currentTimeMillis()) / 86_400_000L).toInt()
+                                              Text(
+                                                  "هشدار زمانی: ${serviceDateLabel(dueAt)} • " + when {
+                                                      remaining < 0 -> "سررسید گذشته"
+                                                      remaining == 0 -> "امروز"
+                                                      else -> "${serviceFaDigits(remaining.toString())} روز باقی‌مانده"
+                                                  },
+                                                  color = if (remaining <= 0) MaterialTheme.colorScheme.error else Teal,
+                                                  fontSize = 12.sp
+                                              )
+                                          }''',
               "history due date"
           )
           dialog.write_text(s)
 
-          worker = Path("app/src/main/java/ir/toranj/serviceyar/MaintenanceReminderWorker.kt")
-          worker.write_text("""package ir.toranj.serviceyar
+          Path("app/src/main/java/ir/toranj/serviceyar/MaintenanceReminderWorker.kt").write_text("""package ir.toranj.serviceyar
 
           import android.app.NotificationChannel
           import android.app.NotificationManager
@@ -747,15 +772,12 @@ jobs:
                   val item = AppDatabase.get(applicationContext).maintenanceDao().getById(id) ?: return Result.success()
                   if (item.intervalDays <= 0 || item.lastServiceAtMillis <= 0L) return Result.success()
                   val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
-                  val remaining = dueAt - System.currentTimeMillis()
-                  if (remaining > 0L) return Result.success()
+                  if (dueAt > System.currentTimeMillis()) return Result.success()
 
                   val channelId = "service_due_reminders"
                   val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      manager.createNotificationChannel(
-                          NotificationChannel(channelId, "یادآوری سرویس خودرو", NotificationManager.IMPORTANCE_HIGH)
-                      )
+                      manager.createNotificationChannel(NotificationChannel(channelId, "یادآوری سرویس خودرو", NotificationManager.IMPORTANCE_HIGH))
                   }
                   val notification = NotificationCompat.Builder(applicationContext, channelId)
                       .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -765,7 +787,11 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .build()
-                  NotificationManagerCompat.from(applicationContext).notify(id.toInt(), notification)
+                  try {
+                      NotificationManagerCompat.from(applicationContext).notify(id.toInt(), notification)
+                  } catch (_: SecurityException) {
+                      // Notifications are skipped when the user has denied notification permission.
+                  }
                   return Result.success()
               }
           }
@@ -774,7 +800,7 @@ jobs:
           main = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
           m = main.read_text()
           if "Manifest.permission.POST_NOTIFICATIONS" not in m:
-              m = m.replace("import android.os.Bundle", "import android.os.Bundle\nimport android.Manifest\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport androidx.core.content.ContextCompat", 1)
+              m = m.replace("import android.os.Bundle", "import android.os.Bundle\\nimport android.Manifest\\nimport android.content.pm.PackageManager\\nimport android.os.Build\\nimport androidx.core.content.ContextCompat", 1)
               m = m.replace(
                   "        super.onCreate(savedInstanceState)",
                   """        super.onCreate(savedInstanceState)
