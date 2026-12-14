@@ -887,9 +887,9 @@ jobs:
           main = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
           m = main.read_text()
           if "import androidx.compose.foundation.Image" not in m:
-              m = m.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.background\\nimport androidx.compose.foundation.Image", 1)
+              m = m.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.background\nimport androidx.compose.foundation.Image", 1)
           if "import androidx.compose.ui.res.painterResource" not in m:
-              m = m.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\\nimport androidx.compose.ui.res.painterResource", 1)
+              m = m.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.res.painterResource", 1)
 
           old_image = '''Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(14.dp)) {
                               Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
