@@ -741,7 +741,7 @@ jobs:
                                                   "هشدار زمانی: ${serviceDateLabel(dueAt)} • " + when {
                                                       remaining < 0 -> "سررسید گذشته"
                                                       remaining == 0 -> "امروز"
-                                                      else -> "${serviceFaDigits(remaining.toString())} روز باقی‌مانده"
+                                                      else -> "${groupedDigits(remaining.toString())} روز باقی‌مانده"
                                                   },
                                                   color = if (remaining <= 0) MaterialTheme.colorScheme.error else Teal,
                                                   fontSize = 12.sp
