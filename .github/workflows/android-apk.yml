@@ -262,6 +262,24 @@ jobs:
           import kotlinx.coroutines.Dispatchers
           import kotlinx.coroutines.launch
           
+          private fun serviceFaDigits(value: String): String = value.map { ch ->
+              if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
+          }.joinToString("")
+
+          private fun serviceNormalizeDigits(value: String): String = value.map { ch ->
+              when (ch) {
+                  in '۰'..'۹' -> ('0'.code + (ch - '۰')).toChar()
+                  in '٠'..'٩' -> ('0'.code + (ch - '٠')).toChar()
+                  else -> ch
+              }
+          }.joinToString("")
+
+          private fun serviceGroupedMoney(raw: String): String {
+              val digits = serviceNormalizeDigits(raw).filter(Char::isDigit)
+              if (digits.isBlank()) return ""
+              return serviceFaDigits(digits.reversed().chunked(3).joinToString(".").reversed())
+          }
+
           @OptIn(ExperimentalMaterial3Api::class)
           @Composable
           fun VehicleServicesDialog(vehicle: Vehicle, db: AppDatabase, onDismiss: () -> Unit) {
@@ -273,54 +291,68 @@ jobs:
               var date by remember { mutableStateOf("") }
               var cost by remember { mutableStateOf("") }
               var note by remember { mutableStateOf("") }
-              val next = (odo.toIntOrNull() ?: 0) + (interval.toIntOrNull() ?: 0)
+              var expanded by remember { mutableStateOf(false) }
+              val next = (serviceNormalizeDigits(odo).toIntOrNull() ?: 0) + (serviceNormalizeDigits(interval).toIntOrNull() ?: 0)
               val choices = listOf("روغن موتور", "فیلتر روغن", "فیلتر هوا", "فیلتر کابین", "فیلتر بنزین", "روغن گیربکس", "تسمه تایم", "ضدیخ", "لنت ترمز", "باتری", "لاستیک", "شمع موتور", "سایر")
-              Dialog(onDismissRequest = onDismiss) {
-                  Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp)) {
-                      Column(Modifier.fillMaxWidth().padding(16.dp)) {
+              Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                  Surface(color = Panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth(0.96f).heightIn(max = 780.dp)) {
+                      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                           Row(verticalAlignment = Alignment.CenterVertically) {
                               Column(Modifier.weight(1f)) {
-                                  Text("سرویس‌های ${vehicle.title}", style = MaterialTheme.typography.titleLarge)
+                                  Text("سرویس‌های ${vehicle.title}", style = MaterialTheme.typography.headlineSmall)
                                   Text("پلاک: ${vehicle.plate}", color = Muted, fontSize = 12.sp)
                               }
-                              TextButton(onClick = onDismiss) { Text("بستن") }
+                              TextButton(onClick = onDismiss) { Text("بستن", color = Teal) }
                           }
-                          var expanded by remember { mutableStateOf(false) }
                           ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                              OutlinedTextField(value = service, onValueChange = {}, readOnly = true, label = { Text("نوع سرویس") }, modifier = Modifier.menuAnchor().fillMaxWidth(), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) })
+                              OutlinedTextField(value = service, onValueChange = {}, readOnly = true, label = { Text("نوع سرویس") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                               ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                   choices.forEach { name -> DropdownMenuItem(text = { Text(name) }, onClick = { service = name; expanded = false }) }
                               }
                           }
-                          OutlinedTextField(odo, { odo = it.filter(Char::isDigit) }, label = { Text("کیلومتر فعلی هنگام سرویس") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                          OutlinedTextField(interval, { interval = it.filter(Char::isDigit) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                          Text("کیلومتر تعویض بعدی: ${if (interval.isBlank()) "—" else next.toString()}", color = Amber, modifier = Modifier.padding(vertical = 6.dp))
-                          OutlinedTextField(date, { date = it }, label = { Text("تاریخ سرویس (شمسی)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                          OutlinedTextField(cost, { cost = it.filter(Char::isDigit) }, label = { Text("هزینه به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                          OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          OutlinedTextField(value = odo, onValueChange = { odo = serviceNormalizeDigits(it).filter(Char::isDigit) }, label = { Text("کیلومتر فعلی هنگام سرویس") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
+                          OutlinedTextField(value = interval, onValueChange = { interval = serviceNormalizeDigits(it).filter(Char::isDigit) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
+                          Surface(color = Ink, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                              Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                  Text("کیلومتر تعویض بعدی", color = Muted, modifier = Modifier.weight(1f))
+                                  Text(serviceFaDigits(next.toString()), color = Amber, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                              }
+                          }
+                          OutlinedTextField(value = date, onValueChange = { input ->
+                              val digits = serviceNormalizeDigits(input).filter(Char::isDigit).take(8)
+                              date = when {
+                                  digits.length > 6 -> digits.substring(0,4) + "/" + digits.substring(4,6) + "/" + digits.substring(6)
+                                  digits.length > 4 -> digits.substring(0,4) + "/" + digits.substring(4)
+                                  else -> digits
+                              }
+                          }, label = { Text("تاریخ سرویس (شمسی)") }, placeholder = { Text("۱۴۰۵/۰۹/۲۴") }, supportingText = { Text("سال/ماه/روز را وارد کنید") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
+                          OutlinedTextField(value = cost, onValueChange = { cost = serviceNormalizeDigits(it).filter(Char::isDigit) }, label = { Text("هزینه به تومان") }, supportingText = { if (cost.isNotBlank()) Text("${serviceGroupedMoney(cost)} تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
+                          OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, shape = RoundedCornerShape(12.dp))
                           Button(onClick = {
-                              val km = odo.toIntOrNull() ?: 0
+                              val km = serviceNormalizeDigits(odo).toIntOrNull() ?: 0
+                              val savedCost = serviceNormalizeDigits(cost).toLongOrNull() ?: 0L
                               scope.launch(Dispatchers.IO) {
-                                  db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = interval.toIntOrNull() ?: 0, intervalMonths = 0, cost = cost.toLongOrNull() ?: 0L, note = note))
+                                  db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = serviceNormalizeDigits(interval).toIntOrNull() ?: 0, intervalMonths = 0, cost = savedCost, note = note))
                                   db.vehicleDao().update(vehicle.copy(odometer = maxOf(vehicle.odometer, km)))
                               }
                               odo = next.toString(); date = ""; cost = ""; note = ""
-                          }, enabled = odo.isNotBlank() && interval.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("ثبت سرویس") }
-                          Divider(Modifier.padding(vertical = 10.dp), color = Muted.copy(alpha = 0.35f))
-                          Text("سوابق این خودرو", style = MaterialTheme.typography.titleMedium)
-                          LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                              items(records, key = { it.id }) { item ->
-                                  Surface(color = Ink, shape = RoundedCornerShape(12.dp)) {
-                                      Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                          Column(Modifier.weight(1f)) {
-                                              Text(item.title, style = MaterialTheme.typography.bodyLarge)
-                                              Text("${item.lastOdometer} کیلومتر • ${item.lastDate}", color = Muted, fontSize = 11.sp)
-                                              if (item.intervalKm > 0) Text("تعویض بعدی: ${item.nextKm()} کیلومتر", color = Teal, fontSize = 12.sp)
-                                              if (item.cost > 0) Text("${item.cost} تومان", color = Amber, fontSize = 11.sp)
-                                              if (item.note.isNotBlank()) Text(item.note, color = Muted, fontSize = 11.sp)
-                                          }
-                                          IconButton(onClick = { scope.launch(Dispatchers.IO) { db.maintenanceDao().delete(item) } }) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error) }
+                          }, enabled = odo.isNotBlank() && interval.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Ink)) {
+                              Text("ثبت سرویس", fontWeight = FontWeight.Bold)
+                          }
+                          HorizontalDivider(color = Muted.copy(alpha = 0.35f))
+                          Text("سوابق این خودرو", style = MaterialTheme.typography.titleLarge)
+                          if (records.isEmpty()) Text("هنوز سابقه‌ای برای این خودرو ثبت نشده است.", color = Muted, modifier = Modifier.padding(vertical = 12.dp))
+                          records.forEach { item ->
+                              Surface(color = Ink, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                  Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                          Text(item.title, fontWeight = FontWeight.SemiBold)
+                                          Text("${serviceFaDigits(item.lastOdometer.toString())} کیلومتر • ${serviceFaDigits(item.lastDate)}", color = Muted, fontSize = 12.sp)
+                                          if (item.intervalKm > 0) Text("تعویض بعدی: ${serviceFaDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
+                                          if (item.cost > 0) Text("${serviceGroupedMoney(item.cost.toString())} تومان", color = Amber, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                          if (item.note.isNotBlank()) Text(item.note, color = Muted, fontSize = 12.sp)
                                       }
+                                      IconButton(onClick = { scope.launch(Dispatchers.IO) { db.maintenanceDao().delete(item) } }) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error) }
                                   }
                               }
                           }
