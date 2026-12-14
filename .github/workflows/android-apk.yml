@@ -20,7 +20,7 @@ jobs:
           gradle-version: '8.9'
       - name: Extract source
         run: tar -xJf ServiceYar-src.tar.xz
-      - name: Fix Android build settings
+      - name: Fix Android build settings and service clicks
         working-directory: ServiceYar
         run: |
           python3 - <<'PY'
@@ -43,45 +43,69 @@ jobs:
               "@Composable\nprivate fun HistoryScreen",
               "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nprivate fun HistoryScreen"
           )
-          p.write_text(s)
-          # Make each maintenance service card respond to taps and show its service details.
-          s = p.read_text()
-          s = s.replace(
-              'private fun ServiceCatalog(modifier: Modifier, vehicles: List<Vehicle>) {',
-              'private fun ServiceCatalog(modifier: Modifier, vehicles: List<Vehicle>) {\n    var selectedService by remember { mutableStateOf<Pair<String, String>?>(null) }'
-          )
-          s = s.replace(
-              'Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {\n                Row(Modifier.fillMaxWidth().padding(14.dp),',
-              'Surface(color = Panel, shape = RoundedCornerShape(16.dp), onClick = { selectedService = name to desc }) {\n                Row(Modifier.fillMaxWidth().padding(14.dp),'
-          )
-          s = s.replace(
-              '        }\n    }\n}\n\n@OptIn(ExperimentalMaterial3Api::class)',
-              '''        }
-          }
-          selectedService?.let { (name, desc) ->
-              AlertDialog(
-                  onDismissRequest = { selectedService = null },
-                  title = { Text(name) },
-                  text = {
-                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                          Text(desc)
-                          Text(
-                              if (vehicles.isEmpty()) "برای ثبت سرویس ابتدا از دکمه افزودن، خودرو ثبت کنید."
-                              else "برای ثبت تاریخ، کیلومتر و هزینه این سرویس، به بخش «سوابق» بروید.",
-                              color = Muted
-                          )
-                      }
-                  },
-                  confirmButton = {
-                      TextButton(onClick = { selectedService = null }) { Text("متوجه شدم") }
-                  }
+          start = s.index("@Composable\nprivate fun ServiceCatalog(")
+          end = s.index("\n@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nprivate fun HistoryScreen", start)
+          replacement = r'''@Composable
+          private fun ServiceCatalog(modifier: Modifier, vehicles: List<Vehicle>) {
+              var selectedService by remember { mutableStateOf<Pair<String, String>?>(null) }
+              val services = listOf(
+                  "روغن موتور" to "تعویض دوره‌ای بر اساس کیلومتر و زمان",
+                  "فیلتر روغن" to "همراه سرویس روغن موتور",
+                  "فیلتر هوا" to "بازدید و تعویض فیلتر هوای موتور",
+                  "فیلتر کابین" to "فیلتر تهویه داخل خودرو",
+                  "فیلتر بنزین" to "بررسی سیستم سوخت‌رسانی",
+                  "واسکازین / روغن گیربکس" to "سرویس روغن جعبه‌دنده",
+                  "تسمه تایم" to "ثبت تعویض و موعد بعدی",
+                  "ضدیخ و مایع خنک‌کننده" to "کنترل سطح و کیفیت مایع",
+                  "لنت و دیسک ترمز" to "بازدید سیستم ترمز",
+                  "باتری" to "ثبت تاریخ نصب و تست سلامت",
+                  "لاستیک‌ها" to "جابجایی، فشار باد و تعویض",
+                  "شمع موتور" to "بازدید و تعویض شمع‌ها"
               )
-          }
-      }
-  }
-
-  @OptIn(ExperimentalMaterial3Api::class)'''
-          )
+              LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                  item { Text("برنامه سرویس دوره‌ای", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                  item { Text("فواصل پیش‌فرض نمونه‌اند؛ آن‌ها را مطابق دفترچه خودرو تنظیم کنید.", color = Muted, fontSize = 12.sp) }
+                  items(services) { (name, desc) ->
+                      Surface(
+                          color = Panel,
+                          shape = RoundedCornerShape(16.dp),
+                          modifier = Modifier.fillMaxWidth(),
+                          onClick = { selectedService = name to desc }
+                      ) {
+                          Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                              Icon(Icons.Default.BuildCircle, null, tint = Teal, modifier = Modifier.size(30.dp))
+                              Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                  Text(name, fontWeight = FontWeight.SemiBold)
+                                  Text(desc, color = Muted, fontSize = 11.sp)
+                              }
+                              Icon(Icons.Default.ChevronLeft, null, tint = Muted)
+                          }
+                      }
+                  }
+              }
+              selectedService?.let { (name, desc) ->
+                  AlertDialog(
+                      onDismissRequest = { selectedService = null },
+                      title = { Text(name) },
+                      text = {
+                          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Text(desc)
+                              Text(
+                                  if (vehicles.isEmpty()) "برای ثبت سرویس ابتدا از دکمه افزودن، خودرو ثبت کنید."
+                                  else "برای ثبت تاریخ، کیلومتر و هزینه این سرویس، وارد بخش «سوابق» شوید.",
+                                  color = Muted
+                              )
+                          }
+                      },
+                      confirmButton = {
+                          TextButton(onClick = { selectedService = null }) { Text("متوجه شدم") }
+                      }
+                  )
+              }
+          }'''
+          # remove the indentation added by the Python block literal
+          replacement = "\n".join(line[10:] if line.startswith("          ") else line for line in replacement.splitlines())
+          s = s[:start] + replacement + s[end:]
           p.write_text(s)
           PY
       - name: Build debug APK
