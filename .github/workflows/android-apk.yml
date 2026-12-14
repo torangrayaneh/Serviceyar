@@ -20,25 +20,17 @@ jobs:
           gradle-version: '8.9'
       - name: Extract source
         run: tar -xJf ServiceYar-src.tar.xz
-      - name: Inspect vehicle plate form source
+      - name: Inspect source architecture
         working-directory: ServiceYar
         run: |
-          echo "=== Kotlin files containing plate fields ==="
-          grep -R -n -E 'شماره پلاک|plateNumber|licensePlate|پلاک' app/src/main --include='*.kt' || true
-      - name: Inspect vehicle registration form
-        working-directory: ServiceYar
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
-          s = p.read_text()
-          lines = s.splitlines()
-          for i, line in enumerate(lines):
-              if any(k in line for k in ("پلاک", "plate", "Plate")):
-                  lo, hi = max(0, i-12), min(len(lines), i+18)
-                  print(f"\\n--- MainActivity.kt:{lo+1}-{hi} ---")
-                  print("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo, hi)))
-          PY
+          echo "=== PROJECT FILES ==="
+          find app/src/main -type f | sort
+          echo "=== MAIN ACTIVITY ==="
+          cat app/src/main/java/ir/toranj/serviceyar/MainActivity.kt
+          echo "=== DATA AND DATABASE FILES ==="
+          grep -R -n -E 'data class|@Entity|@Dao|RoomDatabase|SharedPreferences|DataStore|ServiceRecord|History' app/src/main/java --include='*.kt' || true
+          echo "=== MANIFEST ==="
+          cat app/src/main/AndroidManifest.xml
       - name: Fix Android build settings and service clicks
         working-directory: ServiceYar
         run: |
@@ -122,7 +114,6 @@ jobs:
                   )
               }
           }'''
-          # remove the indentation added by the Python block literal
           replacement = "\n".join(line[10:] if line.startswith("          ") else line for line in replacement.splitlines())
           s = s[:start] + replacement + s[end:]
           p.write_text(s)
@@ -221,7 +212,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
           s = p.read_text()
           imports = [
@@ -235,14 +225,10 @@ jobs:
                   pos = s.find("\n", s.find("package "))
                   s = s[:pos+1] + item + "\n" + s[pos+1:]
           start = s.find("private fun AddVehicleDialog")
-          if start < 0:
-              raise SystemExit("AddVehicleDialog not found")
+          if start < 0: raise SystemExit("AddVehicleDialog not found")
           text_slot = s.find("text = {", start)
-          if text_slot < 0:
-              raise SystemExit("Vehicle dialog text slot not found")
           col = s.find("Column(", text_slot)
-          if col < 0 or col > text_slot + 1200:
-              raise SystemExit("Vehicle dialog content column not found")
+          if col < 0 or col > text_slot + 1200: raise SystemExit("Vehicle dialog content column not found")
           end = col + len("Column(")
           s = s[:end] + "modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()).imePadding(), " + s[end:]
           p.write_text(s)
@@ -255,7 +241,7 @@ jobs:
           from pathlib import Path
           import cairosvg
           from PIL import Image
-          import io
+          import io, re
           root = Path("app/src/main")
           svg = Path("../branding/serviceyar-icon.svg").read_bytes()
           image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg, output_width=512, output_height=512))).convert("RGBA")
@@ -268,20 +254,14 @@ jobs:
           image.save(foreground / "ic_launcher_foreground.png")
           anydpi = root / "res" / "mipmap-anydpi-v26"
           anydpi.mkdir(parents=True, exist_ok=True)
-          (anydpi / "ic_launcher.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
-          </adaptive-icon>""")
+          (anydpi / "ic_launcher.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@drawable/ic_launcher_foreground"/></adaptive-icon>""")
           colors = root / "res" / "values"
           colors.mkdir(parents=True, exist_ok=True)
-          color_file = colors / "ic_launcher_background.xml"
-          color_file.write_text("""<resources><color name="ic_launcher_background">#07172E</color></resources>""")
+          (colors / "ic_launcher_background.xml").write_text("""<resources><color name="ic_launcher_background">#07172E</color></resources>""")
           manifest = root / "AndroidManifest.xml"
           text = manifest.read_text()
-          import re
           text, count = re.subn(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', text, count=1)
-          if count == 0:
-              text = text.replace("<application", '<application android:icon="@mipmap/ic_launcher"', 1)
+          if count == 0: text = text.replace("<application", '<application android:icon="@mipmap/ic_launcher"', 1)
           manifest.write_text(text)
           PY
       - name: Build debug APK
