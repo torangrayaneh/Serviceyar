@@ -261,6 +261,7 @@ jobs:
           import ir.toranj.serviceyar.data.*
           import kotlinx.coroutines.Dispatchers
           import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
           
           private fun serviceFaDigits(value: String): String = value.map { ch ->
               if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
@@ -291,6 +292,7 @@ jobs:
               var date by remember { mutableStateOf("") }
               var cost by remember { mutableStateOf("") }
               var note by remember { mutableStateOf("") }
+              var isSaving by remember { mutableStateOf(false) }
               var expanded by remember { mutableStateOf(false) }
               val next = (serviceNormalizeDigits(odo).toIntOrNull() ?: 0) + (serviceNormalizeDigits(interval).toIntOrNull() ?: 0)
               val choices = listOf("روغن موتور", "فیلتر روغن", "فیلتر هوا", "فیلتر کابین", "فیلتر بنزین", "روغن گیربکس", "تسمه تایم", "ضدیخ", "لنت ترمز", "باتری", "لاستیک", "شمع موتور", "سایر")
@@ -479,19 +481,28 @@ jobs:
                           OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3)
                           Button(
                               onClick = {
-                                  val km = normalizeDigits(odo).toIntOrNull() ?: 0
-                                  val gap = normalizeDigits(interval).toIntOrNull() ?: 0
-                                  scope.launch(Dispatchers.IO) {
-                                      db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = gap, intervalMonths = 0, cost = normalizeDigits(cost).toLongOrNull() ?: 0L, note = note))
-                                      db.vehicleDao().update(vehicle.copy(odometer = maxOf(vehicle.odometer, km)))
+                                  if (!isSaving) {
+                                      isSaving = true
+                                      val km = normalizeDigits(odo).toIntOrNull() ?: 0
+                                      val gap = normalizeDigits(interval).toIntOrNull() ?: 0
+                                      scope.launch {
+                                          try {
+                                              withContext(Dispatchers.IO) {
+                                                  db.maintenanceDao().insert(Maintenance(vehicleId = vehicle.id, title = service, lastDate = date.ifBlank { "ثبت نشده" }, lastOdometer = km, intervalKm = gap, intervalMonths = 0, cost = normalizeDigits(cost).toLongOrNull() ?: 0L, note = note))
+                                                  db.vehicleDao().update(vehicle.copy(odometer = maxOf(vehicle.odometer, km)))
+                                              }
+                                              onDismiss()
+                                          } catch (error: Exception) {
+                                              isSaving = false
+                                          }
+                                      }
                                   }
-                                  odo = next.toString(); date = ""; cost = ""; note = ""
                               },
-                              enabled = odo.isNotBlank() && interval.isNotBlank(),
+                              enabled = !isSaving && odo.isNotBlank() && interval.isNotBlank(),
                               modifier = Modifier.fillMaxWidth().height(54.dp),
                               shape = RoundedCornerShape(28.dp),
                               colors = ButtonDefaults.buttonColors(containerColor = Teal)
-                          ) { Text("ثبت سرویس", color = Ink) }
+                          ) { Text(if (isSaving) "در حال ثبت..." else "ثبت سرویس", color = Ink) }
 
                           HorizontalDivider(color = Muted.copy(alpha = 0.35f), modifier = Modifier.padding(vertical = 4.dp))
                           Row(verticalAlignment = Alignment.CenterVertically) {
