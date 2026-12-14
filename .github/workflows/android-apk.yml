@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Extract source
-        run: unzip -q ServiceYar-Android-Source.zip
+        run: tar -xzf ServiceYar-src.tar.gz
       - name: Build debug APK
         working-directory: ServiceYar
         run: gradle --no-daemon assembleDebug
