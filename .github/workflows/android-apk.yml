@@ -404,6 +404,7 @@ jobs:
           import ir.toranj.serviceyar.data.*
           import kotlinx.coroutines.Dispatchers
           import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
 
           private fun normalizeDigits(value: String): String = value
               .replace(Regex("[۰-۹]")) { (it.value[0].code - 0x06F0).toString() }
@@ -444,6 +445,7 @@ jobs:
               var date by remember { mutableStateOf("") }
               var cost by remember { mutableStateOf("") }
               var note by remember { mutableStateOf("") }
+              var isSaving by remember { mutableStateOf(false) }
               var expanded by remember { mutableStateOf(false) }
               val next = (normalizeDigits(odo).toIntOrNull() ?: 0) + (normalizeDigits(interval).toIntOrNull() ?: 0)
               val choices = listOf("روغن موتور", "فیلتر روغن", "فیلتر هوا", "فیلتر کابین", "فیلتر بنزین", "روغن گیربکس", "تسمه تایم", "ضدیخ", "لنت ترمز", "باتری", "لاستیک", "شمع موتور", "سایر")
