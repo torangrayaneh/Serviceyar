@@ -801,7 +801,7 @@ jobs:
           main = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
           m = main.read_text()
           if "Manifest.permission.POST_NOTIFICATIONS" not in m:
-              m = m.replace("import android.os.Bundle", "import android.os.Bundle\\nimport android.Manifest\\nimport android.content.pm.PackageManager\\nimport android.os.Build\\nimport androidx.core.content.ContextCompat", 1)
+              m = m.replace("import android.os.Bundle", "import android.os.Bundle\nimport android.Manifest\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport androidx.core.content.ContextCompat", 1)
               m = m.replace(
                   "        super.onCreate(savedInstanceState)",
                   """        super.onCreate(savedInstanceState)
