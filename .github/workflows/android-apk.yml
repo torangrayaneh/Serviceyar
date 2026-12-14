@@ -875,11 +875,17 @@ jobs:
               raise SystemExit("Service save date expression not found")
 
           old_row = 'Text("${serviceFaDigits(item.lastOdometer.toString())} کیلومتر • ${serviceFaDigits(item.lastDate)}", color = Muted, fontSize = 12.sp)'
+          old_row_compact = 'Text("${item.lastDate}  •  ${groupedDigits(item.lastOdometer.toString())} کیلومتر", color = Muted, fontSize = 11.sp)'
           new_row = '''val displayDate = if (item.lastDate == "ثبت نشده" && item.lastServiceAtMillis > 0L) serviceDateLabel(item.lastServiceAtMillis) else item.lastDate
                                   Text("${serviceFaDigits(item.lastOdometer.toString())} کیلومتر • ${serviceFaDigits(displayDate)}", color = Muted, fontSize = 12.sp)
                                   Text("ثبت شده", color = Teal, fontSize = 11.sp)'''
+          new_row_compact = '''val displayDate = if (item.lastDate == "ثبت نشده" && item.lastServiceAtMillis > 0L) serviceDateLabel(item.lastServiceAtMillis) else item.lastDate
+                                      Text("${serviceFaDigits(displayDate)} • ${groupedDigits(item.lastOdometer.toString())} کیلومتر", color = Muted, fontSize = 11.sp)
+                                      Text("ثبت شده", color = Teal, fontSize = 11.sp)'''
           if old_row in s:
               s = s.replace(old_row, new_row, 1)
+          elif old_row_compact in s:
+              s = s.replace(old_row_compact, new_row_compact, 1)
           elif 'Text("ثبت شده", color = Teal, fontSize = 11.sp)' not in s:
               raise SystemExit("Service history date row not found")
           dialog.write_text(s)
