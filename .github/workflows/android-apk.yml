@@ -889,19 +889,13 @@ jobs:
           if "import androidx.compose.ui.res.painterResource" not in m:
               m = m.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.res.painterResource", 1)
 
-          old_image = '''Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(14.dp)) {
-                              Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
-                          }'''
-          new_image = '''Image(
-                              painter = painterResource(id = R.drawable.vehicle_illustration),
-                              contentDescription = "تصویر خودرو",
-                              modifier = Modifier.width(112.dp).height(74.dp)
-                          )'''
-          if old_image in m:
-              m = m.replace(old_image, new_image, 1)
+          old_icon = 'Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))'
+          new_icon = 'Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر خودرو", modifier = Modifier.width(112.dp).height(74.dp))'
+          if old_icon in m:
+              m = m.replace(old_icon, new_icon, 1)
           elif "R.drawable.vehicle_illustration" not in m:
               raise SystemExit("Dashboard vehicle icon not found")
-
+          
           old_plate = 'Text("پلاک: ${v.plate}  •  ${v.make} ${v.model}", color = Muted, fontSize = 12.sp)'
           new_plate = '''Text("پلاک: ${v.plate.replace("|", " • ")}", color = Teal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                   Text("${v.make} ${v.model} • ${v.year}", color = Muted, fontSize = 11.sp)'''
