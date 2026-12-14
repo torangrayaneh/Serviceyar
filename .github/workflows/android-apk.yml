@@ -548,7 +548,7 @@ jobs:
           gradle = Path("app/build.gradle.kts")
           g = gradle.read_text()
           if "work-runtime-ktx" not in g:
-              g, count = re.subn(r"(dependencies\\s*\\{)", r'\\1\\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', g, count=1)
+              g, count = re.subn(r"dependencies\s*\{", 'dependencies {\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', g, count=1)
               if count != 1: raise SystemExit("Gradle dependencies block not found")
               gradle.write_text(g)
 
