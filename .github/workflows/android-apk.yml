@@ -959,6 +959,84 @@ jobs:
               raise SystemExit("Vehicle dashboard card not found; refusing unsafe edit")
           p.write_text(s)
           PY
+      - name: Fix saved-service date and add vehicle artwork with plate label
+        working-directory: ServiceYar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          dialog = Path("app/src/main/java/ir/toranj/serviceyar/VehicleServicesDialog.kt")
+          s = dialog.read_text()
+          old = 'lastDate = date.ifBlank { "ثبت نشده" }'
+          new = 'lastDate = date.ifBlank { serviceDateLabel(savedAt) }'
+          if old in s:
+              s = s.replace(old, new)
+          elif new not in s:
+              raise SystemExit("Service save date expression not found")
+
+          old_row = 'Text("${serviceFaDigits(item.lastOdometer.toString())} کیلومتر • ${serviceFaDigits(item.lastDate)}", color = Muted, fontSize = 12.sp)'
+          new_row = '''val displayDate = if (item.lastDate == "ثبت نشده" && item.lastServiceAtMillis > 0L) serviceDateLabel(item.lastServiceAtMillis) else item.lastDate
+                                  Text("${serviceFaDigits(item.lastOdometer.toString())} کیلومتر • ${serviceFaDigits(displayDate)}", color = Muted, fontSize = 12.sp)
+                                  Text("ثبت شده", color = Teal, fontSize = 11.sp)'''
+          if old_row in s:
+              s = s.replace(old_row, new_row, 1)
+          elif 'Text("ثبت شده", color = Teal, fontSize = 11.sp)' not in s:
+              raise SystemExit("Service history date row not found")
+          dialog.write_text(s)
+
+          main = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          m = main.read_text()
+          if "import androidx.compose.foundation.Image" not in m:
+              m = m.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.background\\nimport androidx.compose.foundation.Image", 1)
+          if "import androidx.compose.ui.res.painterResource" not in m:
+              m = m.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\\nimport androidx.compose.ui.res.painterResource", 1)
+
+          old_image = '''Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(14.dp)) {
+                              Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
+                          }'''
+          new_image = '''Image(
+                              painter = painterResource(id = R.drawable.vehicle_illustration),
+                              contentDescription = "تصویر خودرو",
+                              modifier = Modifier.width(112.dp).height(74.dp)
+                          )'''
+          if old_image in m:
+              m = m.replace(old_image, new_image, 1)
+          elif "R.drawable.vehicle_illustration" not in m:
+              raise SystemExit("Dashboard vehicle icon not found")
+
+          old_plate = 'Text("پلاک: ${v.plate}  •  ${v.make} ${v.model}", color = Muted, fontSize = 12.sp)'
+          new_plate = '''Text("پلاک: ${v.plate.replace("|", " • ")}", color = Teal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                  Text("${v.make} ${v.model} • ${v.year}", color = Muted, fontSize = 11.sp)'''
+          if old_plate in m:
+              m = m.replace(old_plate, new_plate, 1)
+          elif 'v.plate.replace("|", " • ")' not in m:
+              raise SystemExit("Dashboard plate label not found")
+          main.write_text(m)
+
+          drawable = Path("app/src/main/res/drawable/vehicle_illustration.xml")
+          drawable.parent.mkdir(parents=True, exist_ok=True)
+          drawable.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="320dp" android:height="160dp"
+              android:viewportWidth="320" android:viewportHeight="160">
+              <path android:fillColor="#152A35" android:pathData="M12,133 C48,123 267,123 308,133 C268,148 53,149 12,133Z"/>
+              <path android:fillColor="#263F4B" android:pathData="M28,104 C38,91 59,84 86,79 L116,48 C123,40 135,35 149,35 L216,35 C231,35 243,42 253,55 L275,80 C290,84 300,94 303,106 L303,119 L20,119 L20,112 C20,108 23,105 28,104Z"/>
+              <path android:fillColor="#607985" android:pathData="M96,77 L124,49 C130,43 138,40 149,40 L178,40 L178,77Z"/>
+              <path android:fillColor="#3B5968" android:pathData="M185,40 L215,40 C227,40 237,46 245,57 L260,77 L185,77Z"/>
+              <path android:fillColor="#0B1720" android:pathData="M117,80 L127,54 C132,47 139,44 149,44 L176,44 L176,80Z"/>
+              <path android:fillColor="#0B1720" android:pathData="M184,44 L214,44 C225,44 232,49 239,59 L253,80 L184,80Z"/>
+              <path android:fillColor="#14232C" android:pathData="M24,105 C45,96 66,94 92,94 L255,94 C278,94 293,98 300,107 L299,117 L23,117Z"/>
+              <path android:fillColor="#8EA6B1" android:pathData="M34,99 L69,89 L86,89 L81,99 L40,108Z"/>
+              <path android:fillColor="#D6E4E9" android:pathData="M271,92 L292,101 L297,108 L277,108Z"/>
+              <path android:fillColor="#111A20" android:pathData="M58,111 A24,24 0,1 0,106 111 A24,24 0,1 0,58 111Z"/>
+              <path android:fillColor="#718894" android:pathData="M67,111 A15,15 0,1 0,97 111 A15,15 0,1 0,67 111Z"/>
+              <path android:fillColor="#172630" android:pathData="M73,111 A9,9 0,1 0,91 111 A9,9 0,1 0,73 111Z"/>
+              <path android:fillColor="#111A20" android:pathData="M221,111 A24,24 0,1 0,269 111 A24,24 0,1 0,221 111Z"/>
+              <path android:fillColor="#718894" android:pathData="M230,111 A15,15 0,1 0,260 111 A15,15 0,1 0,230 111Z"/>
+              <path android:fillColor="#172630" android:pathData="M236,111 A9,9 0,1 0,254 111 A9,9 0,1 0,236 111Z"/>
+              <path android:fillColor="#35C6B0" android:pathData="M22,109 L42,109 L42,114 L22,114Z"/>
+              <path android:fillColor="#F4D28A" android:pathData="M284,109 L300,109 L300,114 L284,114Z"/>
+          </vector>""")
+          PY
       - name: Build debug APK
         working-directory: ServiceYar
         run: gradle --no-daemon assembleDebug
