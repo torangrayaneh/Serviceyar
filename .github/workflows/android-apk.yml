@@ -555,6 +555,7 @@ jobs:
 
           Path("app/src/main/java/ir/toranj/serviceyar/data/Models.kt").write_text("""package ir.toranj.serviceyar.data
 
+          import androidx.room.ColumnInfo
           import androidx.room.Entity
           import androidx.room.PrimaryKey
 
@@ -580,8 +581,8 @@ jobs:
               val intervalMonths: Int,
               val cost: Long = 0,
               val note: String = "",
-              val intervalDays: Int = 0,
-              val lastServiceAtMillis: Long = 0L
+              @ColumnInfo(defaultValue = "0") val intervalDays: Int = 0,
+              @ColumnInfo(defaultValue = "0") val lastServiceAtMillis: Long = 0L
           ) {
               fun nextKm() = if (intervalKm > 0) lastOdometer + intervalKm else 0
           }
