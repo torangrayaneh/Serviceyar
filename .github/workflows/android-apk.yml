@@ -127,6 +127,84 @@ jobs:
           s = s[:start] + replacement + s[end:]
           p.write_text(s)
           PY
+      - name: Implement Iranian segmented license plate UI
+        working-directory: ServiceYar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          s = p.read_text()
+          old = '                OutlinedTextField(plate, { plate = it }, label = { Text("شماره پلاک") }, singleLine = true)'
+          new = '                IranianPlateField(plate, { plate = it })'
+          if old not in s:
+              raise SystemExit("Expected plate field was not found; refusing to patch an unknown source.")
+          s = s.replace(old, new, 1)
+          s = s.replace('Text("پلاک: ${v.plate}  •  ${v.make} ${v.model}"', 'Text("پلاک: ${v.plate.replace("|", "  •  ")}  •  ${v.make} ${v.model}"', 1)
+          marker = '@Composable\nprivate fun AddVehicleDialog'
+          component = r'''@Composable
+          private fun IranianPlateField(value: String, onValueChange: (String) -> Unit) {
+              val parts = value.split("|")
+              var first by remember(value) { mutableStateOf(parts.getOrElse(0) { "" }) }
+              var letter by remember(value) { mutableStateOf(parts.getOrElse(1) { "" }) }
+              var middle by remember(value) { mutableStateOf(parts.getOrElse(2) { "" }) }
+              var city by remember(value) { mutableStateOf(parts.getOrElse(3) { "" }) }
+              fun publish() = onValueChange(listOf(first, letter, middle, city).joinToString("|"))
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Text("شماره پلاک خودرو", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                  Surface(
+                      modifier = Modifier.fillMaxWidth(),
+                      color = Color(0xFFF7F8FA),
+                      shape = RoundedCornerShape(12.dp),
+                      border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD5D9DE))
+                  ) {
+                      androidx.compose.runtime.CompositionLocalProvider(
+                          androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+                      ) {
+                          Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                              Surface(Modifier.width(42.dp).height(58.dp), color = Color(0xFF174A91), shape = RoundedCornerShape(7.dp)) {
+                                  Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                                      Text("🇮🇷", fontSize = 17.sp)
+                                      Text("I.R.", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                      Text("IRAN", color = Color.White, fontSize = 8.sp)
+                                  }
+                              }
+                              @Composable
+                              fun PlateCell(text: String, cellModifier: Modifier) {
+                                  Surface(cellModifier.height(58.dp), color = Color.White, shape = RoundedCornerShape(7.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E5E9))) {
+                                      Box(contentAlignment = Alignment.Center) {
+                                          Text(text.ifBlank { "ــ" }, color = if (text.isBlank()) Color(0xFFB7BDC5) else Color(0xFF20252B), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                      }
+                                  }
+                              }
+                              PlateCell(first, Modifier.weight(1f))
+                              PlateCell(letter, Modifier.weight(1.15f))
+                              PlateCell(middle, Modifier.weight(1.35f))
+                              PlateCell(city, Modifier.weight(1f))
+                          }
+                      }
+                  }
+                  androidx.compose.runtime.CompositionLocalProvider(
+                      androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                  ) {
+                      Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                          OutlinedTextField(first, { first = it.filter(Char::isDigit).take(2); publish() }, Modifier.weight(1f), label = { Text("دو رقم") }, singleLine = true)
+                          OutlinedTextField(letter, { letter = it.filter { ch -> ch.isLetter() && ch.code in 0x0600..0x06FF }.take(1); publish() }, Modifier.weight(1f), label = { Text("حرف") }, singleLine = true)
+                          OutlinedTextField(middle, { middle = it.filter(Char::isDigit).take(3); publish() }, Modifier.weight(1.2f), label = { Text("سه رقم") }, singleLine = true)
+                          OutlinedTextField(city, { city = it.filter(Char::isDigit).take(2); publish() }, Modifier.weight(1f), label = { Text("کد") }, singleLine = true)
+                      }
+                  }
+                  Text("کد شهر در خانه آخر وارد شود.", color = Muted, fontSize = 11.sp)
+              }
+          }
+
+          '''
+          component = "\n".join(line[10:] if line.startswith("          ") else line for line in component.splitlines()) + "\n"
+          if marker not in s:
+              raise SystemExit("AddVehicleDialog insertion point was not found.")
+          s = s.replace(marker, component + marker, 1)
+          s = s.replace('enabled = plate.isNotBlank() && km.isNotBlank()', 'enabled = plate.split("|").let { it.size == 4 && it[0].length == 2 && it[1].isNotBlank() && it[2].length == 3 && it[3].length == 2 } && km.isNotBlank()', 1)
+          p.write_text(s)
+          PY
       - name: Apply ServiceYar launcher icon
         working-directory: ServiceYar
         run: |
