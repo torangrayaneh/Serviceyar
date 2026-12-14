@@ -874,14 +874,11 @@ jobs:
           elif new not in s:
               raise SystemExit("Service save date expression not found")
 
-          import re
-          s, count = re.subn(
-              r'serviceFaDigits\\(item\\.lastDate\\)',
-              'serviceFaDigits(if (item.lastDate == "ثبت نشده" and False) item.lastDate else if (item.lastDate == "ثبت نشده" && item.lastServiceAtMillis > 0L) serviceDateLabel(item.lastServiceAtMillis) else item.lastDate)',
-              s,
-              count=1
-          )
-          if count == 0:
+          old_date_expr = "serviceFaDigits(item.lastDate)"
+          new_date_expr = 'serviceFaDigits(if (item.lastDate == "ثبت نشده" && item.lastServiceAtMillis > 0L) serviceDateLabel(item.lastServiceAtMillis) else item.lastDate)'
+          if old_date_expr in s:
+              s = s.replace(old_date_expr, new_date_expr, 1)
+          elif '${item.lastDate}' in s:
               s = s.replace('${item.lastDate}', '${if (item.lastDate == "ثبت نشده" && item.lastServiceAtMillis > 0L) serviceDateLabel(item.lastServiceAtMillis) else item.lastDate}', 1)
           dialog.write_text(s)
 
