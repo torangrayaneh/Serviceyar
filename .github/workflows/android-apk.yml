@@ -25,6 +25,20 @@ jobs:
         run: |
           echo "=== Kotlin files containing plate fields ==="
           grep -R -n -E 'شماره پلاک|plateNumber|licensePlate|پلاک' app/src/main --include='*.kt' || true
+      - name: Inspect vehicle registration form
+        working-directory: ServiceYar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          s = p.read_text()
+          lines = s.splitlines()
+          for i, line in enumerate(lines):
+              if any(k in line for k in ("پلاک", "plate", "Plate")):
+                  lo, hi = max(0, i-12), min(len(lines), i+18)
+                  print(f"\\n--- MainActivity.kt:{lo+1}-{hi} ---")
+                  print("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo, hi)))
+          PY
       - name: Fix Android build settings and service clicks
         working-directory: ServiceYar
         run: |
