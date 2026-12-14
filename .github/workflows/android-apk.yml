@@ -898,7 +898,7 @@ jobs:
           ]
           for item in imports:
               if item not in s:
-                  pos = s.find("\\n", s.find("package "))
+                  pos = s.find("\n", s.find("package "))
                   s = s[:pos+1] + item + "\\n" + s[pos+1:]
 
           # Vehicle registration: select a real photo and persist its URI by plate.
@@ -937,7 +937,7 @@ jobs:
           # Vehicle list: show the saved vehicle photo with its registered plate number.
           marker = 'private fun Dashboard(modifier: Modifier, vehicles: List<Vehicle>, onAdd: () -> Unit, onSelect: (Long) -> Unit) {'
           if marker in s and 'val photoUri = remember(v.plate)' not in s:
-              s = s.replace(marker, marker + '\\n    val context = LocalContext.current', 1)
+              s = s.replace(marker, marker + '\n    val context = LocalContext.current', 1)
           old_card = '''                    Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(14.dp)) {
                           Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
                       }'''
