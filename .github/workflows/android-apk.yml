@@ -29,3 +29,4 @@ jobs:
           name: ServiceYar-debug-apk
           path: ServiceYar/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
