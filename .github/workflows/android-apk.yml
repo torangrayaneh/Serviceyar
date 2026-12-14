@@ -205,6 +205,37 @@ jobs:
           s = s.replace('enabled = plate.isNotBlank() && km.isNotBlank()', 'enabled = plate.split("|").let { it.size == 4 && it[0].length == 2 && it[1].isNotBlank() && it[2].length == 3 && it[3].length == 2 } && km.isNotBlank()', 1)
           p.write_text(s)
           PY
+      - name: Make vehicle form scroll above keyboard
+        working-directory: ServiceYar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          s = p.read_text()
+          imports = [
+              "import androidx.compose.foundation.rememberScrollState",
+              "import androidx.compose.foundation.verticalScroll",
+              "import androidx.compose.foundation.layout.heightIn",
+              "import androidx.compose.foundation.layout.imePadding",
+          ]
+          for item in imports:
+              if item not in s:
+                  pos = s.find("\n", s.find("package "))
+                  s = s[:pos+1] + item + "\n" + s[pos+1:]
+          start = s.find("private fun AddVehicleDialog")
+          if start < 0:
+              raise SystemExit("AddVehicleDialog not found")
+          text_slot = s.find("text = {", start)
+          if text_slot < 0:
+              raise SystemExit("Vehicle dialog text slot not found")
+          col = s.find("Column(", text_slot)
+          if col < 0 or col > text_slot + 1200:
+              raise SystemExit("Vehicle dialog content column not found")
+          end = col + len("Column(")
+          s = s[:end] + "modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()).imePadding(), " + s[end:]
+          p.write_text(s)
+          PY
       - name: Apply ServiceYar launcher icon
         working-directory: ServiceYar
         run: |
