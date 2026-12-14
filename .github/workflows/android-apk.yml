@@ -672,17 +672,17 @@ jobs:
               "reminder helpers"
           )
           replace_once(
-              "              val scope = rememberCoroutineScope()",
+              "    val scope = rememberCoroutineScope()",
               "              val scope = rememberCoroutineScope()\n              val context = LocalContext.current",
               "reminder context"
           )
           replace_once(
-              '              var interval by remember { mutableStateOf("5000") }',
+              '    var interval by remember { mutableStateOf("5000") }',
               '              var interval by remember { mutableStateOf("5000") }\n              var intervalDays by remember { mutableStateOf("30") }',
               "interval days state"
           )
           replace_once(
-              '                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)',
+              '                OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)',
               """                          OutlinedTextField(value = interval, onValueChange = { interval = normalizeDigits(it) }, label = { Text("میزان مصرف تا سرویس بعدی (کیلومتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                           OutlinedTextField(value = intervalDays, onValueChange = { intervalDays = normalizeDigits(it).take(4) }, label = { Text("فاصله هشدار زمانی (روز)") }, supportingText = { Text("مثلاً ۳۰، ۶۰، ۹۰ یا ۱۸۰ روز؛ صفر یعنی غیرفعال") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -732,16 +732,16 @@ jobs:
                           ) { Text(if (isSaving) "در حال ثبت..." else "ثبت سرویس", color = Ink) }"""
           s = s[:button_start] + new_button + s[button_end:]
           replace_once(
-              '                                          if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
-              '''                                          if (item.intervalKm > 0) Text("تعویض بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
-                                          if (item.intervalDays > 0 && item.lastServiceAtMillis > 0L) {
-                                              val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
-                                              val remaining = ((dueAt - System.currentTimeMillis()) / 86_400_000L).toInt()
+              '                          if (item.intervalKm > 0) Text("سرویس بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)',
+              '''                          if (item.intervalKm > 0) Text("تعویض بعدی: ${groupedDigits(item.nextKm().toString())} کیلومتر", color = Teal, fontSize = 12.sp)
+                          if (item.intervalDays > 0 && item.lastServiceAtMillis > 0L) {
+                              val dueAt = item.lastServiceAtMillis + item.intervalDays.toLong() * 86_400_000L
+                              val remaining = ((dueAt - System.currentTimeMillis()) / 86_400_000L).toInt()
                                               Text(
                                                   "هشدار زمانی: ${serviceDateLabel(dueAt)} • " + when {
-                                                      remaining < 0 -> "سررسید گذشته"
-                                                      remaining == 0 -> "امروز"
-                                                      else -> "${groupedDigits(remaining.toString())} روز باقی‌مانده"
+                                      remaining < 0 -> "سررسید گذشته"
+                                      remaining == 0 -> "امروز"
+                                      else -> "${groupedDigits(remaining.toString())} روز باقی‌مانده"
                                                   },
                                                   color = if (remaining <= 0) MaterialTheme.colorScheme.error else Teal,
                                                   fontSize = 12.sp
