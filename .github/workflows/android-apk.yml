@@ -27,6 +27,10 @@ jobs:
           find app/src/main -type f | sort
           echo "=== MAIN ACTIVITY ==="
           cat app/src/main/java/ir/toranj/serviceyar/MainActivity.kt
+          echo "=== MODELS ==="
+          cat app/src/main/java/ir/toranj/serviceyar/data/Models.kt
+          echo "=== DATABASE ==="
+          cat app/src/main/java/ir/toranj/serviceyar/data/AppDatabase.kt
           echo "=== DATA AND DATABASE FILES ==="
           grep -R -n -E 'data class|@Entity|@Dao|RoomDatabase|SharedPreferences|DataStore|ServiceRecord|History' app/src/main/java --include='*.kt' || true
           echo "=== MANIFEST ==="
