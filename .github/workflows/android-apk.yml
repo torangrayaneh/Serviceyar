@@ -929,112 +929,82 @@ jobs:
               <path android:fillColor="#F4D28A" android:pathData="M284,109 L300,109 L300,114 L284,114Z"/>
           </vector>""")
           PY
-      - name: Add selectable real vehicle photos and correct service history label
+      - name: Find vehicle photos online by make and model
         working-directory: ServiceYar
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          # Service history: never label a completed/saved service as "not registered".
-          # Service date/status was already normalized by the preceding step.
-          # Do not replace the date with a status label here.
-
           p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
           s = p.read_text()
-          imports = [
-              "import android.net.Uri",
-              "import android.graphics.Bitmap",
-              "import android.graphics.BitmapFactory",
-              "import androidx.activity.compose.rememberLauncherForActivityResult",
-              "import androidx.activity.result.contract.ActivityResultContracts",
-              "import androidx.compose.foundation.Image",
-              "import androidx.compose.ui.graphics.asImageBitmap",
-              "import androidx.compose.ui.layout.ContentScale",
-              "import androidx.compose.ui.platform.LocalContext",
-              "import kotlinx.coroutines.Dispatchers",
-              "import kotlinx.coroutines.withContext"
-          ]
-          package_end = s.find("\n", s.find("package "))
-          if package_end < 0:
-              raise SystemExit("Kotlin package declaration not found")
-          for item in imports:
-              if item not in s:
-                  s = s[:package_end+1] + item + "\n" + s[package_end+1:]
-                  package_end += len(item) + 1
 
-          # Add a photo picker to the vehicle registration form.
-          marker = '    var km by remember { mutableStateOf("") }'
-          addition = marker + '''
-              val context = LocalContext.current
-              var photoUri by remember { mutableStateOf<Uri?>(null) }
-              val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                  if (uri != null) {
-                      try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-                      photoUri = uri
+          # Remove the gallery picker state from the vehicle registration dialog.
+          start = s.find('              val context = LocalContext.current\n              var photoUri by remember { mutableStateOf<Uri?>(null) }')
+          if start >= 0:
+              end = s.find('\n\n', s.find('              }', s.find('val photoPicker', start)) + 1)
+              if end < 0:
+                  raise SystemExit("Vehicle gallery picker block end not found")
+              s = s[:start] + s[end+2:]
+
+          # Remove gallery button and local preview.
+          button_start = s.find('                OutlinedButton(onClick = { photoPicker.launch(arrayOf("image/*")) }')
+          if button_start >= 0:
+              button_end = s.find('\n                          }', s.find('preview?.let', button_start))
+              if button_end < 0:
+                  raise SystemExit("Vehicle gallery preview block end not found")
+              s = s[:button_start] + s[button_end+len('\n                          }'):]
+          s = s.replace('            context.getSharedPreferences("vehicle_photos", android.content.Context.MODE_PRIVATE).edit().putString(plate, photoUri?.toString()).apply()\n', '')
+
+          # The card image is looked up online using the saved vehicle make/model/year.
+          s = s.replace('VehiclePhoto(v.plate)', 'VehiclePhoto(v.plate, v.make, v.model, v.year)')
+          if 'VehiclePhoto(v.plate, v.make, v.model, v.year)' not in s:
+              raise SystemExit("Vehicle card photo call not found")
+
+          helper_start = s.find('@Composable\nprivate fun VehiclePhoto(plate: String)')
+          if helper_start < 0:
+              raise SystemExit("Existing vehicle photo helper not found")
+          helper = r'''private fun fetchVehiclePhoto(make: String, model: String, year: String): Bitmap? {
+              if (make.isBlank() && model.isBlank()) return null
+              var imageConnection: java.net.HttpURLConnection? = null
+              return try {
+                  val yearPart = year.takeIf { it.isNotBlank() } ?: ""
+                  val search = java.net.URLEncoder.encode("$make $model $yearPart car", "UTF-8")
+                  val api = java.net.URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json")
+                  val apiConnection = (api.openConnection() as java.net.HttpURLConnection).apply {
+                      connectTimeout = 10000
+                      readTimeout = 12000
+                      setRequestProperty("User-Agent", "ServiceYarAndroid/1.0 (vehicle photo lookup)")
                   }
-              }'''
-          if marker in s and "val photoPicker = rememberLauncherForActivityResult" not in s:
-              s = s.replace(marker, addition, 1)
-          elif "val photoPicker = rememberLauncherForActivityResult" not in s:
-              raise SystemExit("Vehicle registration kilometer field not found")
-
-          marker = '                OutlinedTextField(km, { km = it.filter(Char::isDigit) }, label = { Text("کیلومتر فعلی") }, singleLine = true)'
-          addition = marker + '''
-                          OutlinedButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
-                              Icon(Icons.Default.AddAPhoto, contentDescription = null)
-                              Spacer(Modifier.width(8.dp))
-                              Text(if (photoUri == null) "انتخاب عکس خودرو" else "تغییر عکس خودرو")
-                          }
-                          photoUri?.let { uri ->
-                              val preview by produceState<Bitmap?>(null, uri) {
-                                  value = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }
-                              }
-                              preview?.let { Image(it.asImageBitmap(), contentDescription = "پیش‌نمایش خودرو", modifier = Modifier.fillMaxWidth().height(130.dp), contentScale = ContentScale.Crop) }
-                          }'''
-          if marker in s and "انتخاب عکس خودرو" not in s:
-              s = s.replace(marker, addition, 1)
-          elif "انتخاب عکس خودرو" not in s:
-              raise SystemExit("Vehicle registration form insertion point not found")
-
-          old_save = '            onSave(Vehicle(title = title.ifBlank { "$make $model" }, plate = plate, make = make, model = model, year = year, odometer = km.toIntOrNull() ?: 0))'
-          new_save = '''            context.getSharedPreferences("vehicle_photos", android.content.Context.MODE_PRIVATE).edit().putString(plate, photoUri?.toString()).apply()
-                      onSave(Vehicle(title = title.ifBlank { "$make $model" }, plate = plate, make = make, model = model, year = year, odometer = km.toIntOrNull() ?: 0))'''
-          if old_save in s:
-              s = s.replace(old_save, new_save, 1)
-          elif 'putString(plate, photoUri?.toString())' not in s:
-              raise SystemExit("Vehicle save callback not found")
-
-          # Load the selected photo on each vehicle card and print its plate over the image.
-          if 'val context = LocalContext.current' not in s[s.find('private fun Dashboard'):s.find('private fun Dashboard')+500]:
-              dashboard = 'private fun Dashboard(modifier: Modifier, vehicles: List<Vehicle>, onAdd: () -> Unit, onSelect: (Long) -> Unit) {'
-              if dashboard not in s:
-                  raise SystemExit("Dashboard function not found")
-              s = s.replace(dashboard, dashboard + '\n    val context = LocalContext.current', 1)
-
-          old_image = 'Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر خودرو", modifier = Modifier.width(112.dp).height(74.dp))'
-          new_image = 'VehiclePhoto(v.plate)'
-          if old_image in s:
-              s = s.replace(old_image, new_image, 1)
-          elif 'val savedUri = remember(v.plate)' not in s:
-              raise SystemExit("Vehicle card image placeholder not found")
-          helper = r'''@Composable
-          private fun VehiclePhoto(plate: String) {
-              val context = LocalContext.current
-              val savedUri = remember(plate) {
-                  context.getSharedPreferences("vehicle_photos", android.content.Context.MODE_PRIVATE)
-                      .getString(plate, null)?.let(Uri::parse)
+                  val json = apiConnection.inputStream.use { org.json.JSONObject(String(it.readBytes(), Charsets.UTF_8)) }
+                  apiConnection.disconnect()
+                  val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: return null
+                  val keys = pages.keys()
+                  if (!keys.hasNext()) return null
+                  val page = pages.optJSONObject(keys.next()) ?: return null
+                  val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: return null
+                  val imageUrl = info.optString("thumburl").ifBlank { info.optString("url") }
+                  if (imageUrl.isBlank()) return null
+                  imageConnection = (java.net.URL(imageUrl).openConnection() as java.net.HttpURLConnection).apply {
+                      connectTimeout = 10000
+                      readTimeout = 15000
+                      setRequestProperty("User-Agent", "ServiceYarAndroid/1.0")
+                  }
+                  imageConnection!!.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+              } catch (_: Exception) {
+                  null
+              } finally {
+                  imageConnection?.disconnect()
               }
-              val vehicleBitmap by produceState<Bitmap?>(null, savedUri) {
-                  value = withContext(Dispatchers.IO) {
-                      savedUri?.let { uri ->
-                          try { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }
-                          catch (_: Exception) { null }
-                      }
-                  }
+          }
+
+          @Composable
+          private fun VehiclePhoto(plate: String, make: String, model: String, year: String) {
+              val vehicleBitmap by produceState<Bitmap?>(null, make, model, year) {
+                  value = withContext(Dispatchers.IO) { fetchVehiclePhoto(make, model, year) }
               }
               Box(Modifier.width(112.dp).height(74.dp)) {
                   if (vehicleBitmap != null) {
-                      Image(vehicleBitmap!!.asImageBitmap(), contentDescription = "تصویر خودرو",
+                      Image(vehicleBitmap!!.asImageBitmap(), contentDescription = "تصویر آنلاین خودرو",
                           modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                   } else {
                       Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxSize()) {
@@ -1043,14 +1013,21 @@ jobs:
                   }
                   Surface(color = Color.White, shape = RoundedCornerShape(4.dp),
                       modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp)) {
-                      Text(plate, color = Color(0xFF17212B), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                      Text(plate.replace("|", " • "), color = Color(0xFF17212B), fontSize = 9.sp, fontWeight = FontWeight.Bold,
                           modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                   }
               }
           }'''
-          if 'private fun VehiclePhoto(plate: String)' not in s:
-              s += "\n\n" + helper
+          s = s[:helper_start] + helper + "\n"
           p.write_text(s)
+
+          # Online image lookup needs network access; no photo is selected or uploaded by the user.
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          if "android.permission.INTERNET" not in m:
+              m = m.replace("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">",
+                            "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <uses-permission android:name=\"android.permission.INTERNET\"/>", 1)
+          manifest.write_text(m)
           PY
       - name: Build debug APK
         working-directory: ServiceYar
