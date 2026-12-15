@@ -1012,25 +1012,44 @@ jobs:
               s = s.replace(dashboard, dashboard + '\n    val context = LocalContext.current', 1)
 
           old_image = 'Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر خودرو", modifier = Modifier.width(112.dp).height(74.dp))'
-          new_image = '''{
-                          val savedUri = remember(v.plate) { context.getSharedPreferences("vehicle_photos", android.content.Context.MODE_PRIVATE).getString(v.plate, null)?.let(Uri::parse) }
-                          val vehicleBitmap by produceState<Bitmap?>(null, savedUri) {
-                              value = withContext(Dispatchers.IO) { savedUri?.let { uri -> try { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } } }
-                          }
-                          Box(Modifier.width(112.dp).height(74.dp)) {
-                              if (vehicleBitmap != null) Image(vehicleBitmap!!.asImageBitmap(), contentDescription = "تصویر خودرو", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                              else Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxSize()) {
-                                  Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
-                              }
-                              Surface(color = Color.White, shape = RoundedCornerShape(4.dp), modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp)) {
-                                  Text(v.plate, color = Color(0xFF17212B), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
-                              }
-                          }
-                      }'''
+          new_image = 'VehiclePhoto(v.plate)'
           if old_image in s:
               s = s.replace(old_image, new_image, 1)
           elif 'val savedUri = remember(v.plate)' not in s:
               raise SystemExit("Vehicle card image placeholder not found")
+          helper = r'''@Composable
+          private fun VehiclePhoto(plate: String) {
+              val context = LocalContext.current
+              val savedUri = remember(plate) {
+                  context.getSharedPreferences("vehicle_photos", android.content.Context.MODE_PRIVATE)
+                      .getString(plate, null)?.let(Uri::parse)
+              }
+              val vehicleBitmap by produceState<Bitmap?>(null, savedUri) {
+                  value = withContext(Dispatchers.IO) {
+                      savedUri?.let { uri ->
+                          try { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }
+                          catch (_: Exception) { null }
+                      }
+                  }
+              }
+              Box(Modifier.width(112.dp).height(74.dp)) {
+                  if (vehicleBitmap != null) {
+                      Image(vehicleBitmap!!.asImageBitmap(), contentDescription = "تصویر خودرو",
+                          modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                  } else {
+                      Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxSize()) {
+                          Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
+                      }
+                  }
+                  Surface(color = Color.White, shape = RoundedCornerShape(4.dp),
+                      modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp)) {
+                      Text(plate, color = Color(0xFF17212B), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                          modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                  }
+              }
+          }'''
+          if 'private fun VehiclePhoto(plate: String)' not in s:
+              s += "\\n\\n" + helper
           p.write_text(s)
           PY
       - name: Build debug APK
