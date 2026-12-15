@@ -936,15 +936,8 @@ jobs:
           from pathlib import Path
 
           # Service history: never label a completed/saved service as "not registered".
-          p = Path("app/src/main/java/ir/toranj/serviceyar/VehicleServicesDialog.kt")
-          s = p.read_text()
-          old = 'serviceFaDigits(item.lastDate)'
-          new = 'serviceFaDigits(if (item.lastDate.isBlank() || item.lastDate == "ثبت نشده") "ثبت شده" else item.lastDate)'
-          if old in s:
-              s = s.replace(old, new, 1)
-          elif new not in s:
-              raise SystemExit("Service history date/status display not found")
-          p.write_text(s)
+          # Service date/status was already normalized by the preceding step.
+          # Do not replace the date with a status label here.
 
           p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
           s = p.read_text()
