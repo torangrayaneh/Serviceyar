@@ -653,8 +653,13 @@ jobs:
           )
           replace_once(
               "private fun normalizeDigits(value: String): String =",
-              """private fun serviceDateLabel(epochMillis: Long): String =
-              DateFormat.getDateInstance(DateFormat.MEDIUM, Locale("fa", "IR")).format(Date(epochMillis))
+              """private fun serviceDateLabel(epochMillis: Long): String {
+              val persianLocale = android.icu.util.ULocale("fa_IR@calendar=persian")
+              val formatter = android.icu.text.SimpleDateFormat("d MMMM yyyy", persianLocale)
+              return formatter.format(Date(epochMillis)).map { ch ->
+                  if (ch in '0'..'9') ('۰'.code + (ch.code - '0'.code)).toChar() else ch
+              }.joinToString("")
+          }
 
           private fun scheduleMaintenanceReminder(context: android.content.Context, maintenanceId: Long, delayMillis: Long) {
               val request = OneTimeWorkRequestBuilder<MaintenanceReminderWorker>()
