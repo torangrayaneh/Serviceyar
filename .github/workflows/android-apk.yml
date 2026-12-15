@@ -960,65 +960,51 @@ jobs:
           if 'VehiclePhoto(v.plate, v.make, v.model, v.year)' not in s:
               raise SystemExit("Vehicle card photo call not found")
 
-          helper_start = s.find('@Composable\nprivate fun VehiclePhoto(plate: String)')
-          if helper_start < 0:
-              raise SystemExit("Existing vehicle photo helper not found")
+          old_art = 'Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر خودرو", modifier = Modifier.width(112.dp).height(74.dp))'
+          if old_art not in s: raise SystemExit("Dashboard vehicle artwork call not found")
+          s = s.replace(old_art, 'VehiclePhoto(v.plate, v.make, v.model, v.year)', 1)
+          imports = ["import android.graphics.Bitmap", "import android.graphics.BitmapFactory", "import androidx.compose.runtime.produceState", "import androidx.compose.ui.graphics.asImageBitmap", "import androidx.compose.foundation.Image", "import androidx.compose.ui.layout.ContentScale", "import kotlinx.coroutines.Dispatchers", "import kotlinx.coroutines.withContext"]
+          for item in imports:
+              if item not in s:
+                  pos = s.find("\n", s.find("package "))
+                  s = s[:pos+1] + item + "\n" + s[pos+1:]
           helper = r'''private fun fetchVehiclePhoto(make: String, model: String, year: String): Bitmap? {
               if (make.isBlank() && model.isBlank()) return null
-              var imageConnection: java.net.HttpURLConnection? = null
+              var connection: java.net.HttpURLConnection? = null
               return try {
-                  val yearPart = year.takeIf { it.isNotBlank() } ?: ""
-                  val search = java.net.URLEncoder.encode("$make $model $yearPart car", "UTF-8")
-                  val api = java.net.URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json")
-                  val apiConnection = (api.openConnection() as java.net.HttpURLConnection).apply {
-                      connectTimeout = 10000
-                      readTimeout = 12000
-                      setRequestProperty("User-Agent", "ServiceYarAndroid/1.0 (vehicle photo lookup)")
-                  }
-                  val json = apiConnection.inputStream.use { org.json.JSONObject(String(it.readBytes(), Charsets.UTF_8)) }
-                  apiConnection.disconnect()
+                  val query = java.net.URLEncoder.encode("$make $model \${year} car", "UTF-8")
+                  val api = java.net.URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$query&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json")
+                  val apiConn = api.openConnection() as java.net.HttpURLConnection
+                  apiConn.connectTimeout = 10000
+                  apiConn.readTimeout = 12000
+                  apiConn.setRequestProperty("User-Agent", "ServiceYarAndroid/1.0")
+                  val json = apiConn.inputStream.use { org.json.JSONObject(String(it.readBytes(), Charsets.UTF_8)) }
+                  apiConn.disconnect()
                   val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: return null
                   val keys = pages.keys()
                   if (!keys.hasNext()) return null
-                  val page = pages.optJSONObject(keys.next()) ?: return null
-                  val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: return null
+                  val info = pages.optJSONObject(keys.next())?.optJSONArray("imageinfo")?.optJSONObject(0) ?: return null
                   val imageUrl = info.optString("thumburl").ifBlank { info.optString("url") }
                   if (imageUrl.isBlank()) return null
-                  imageConnection = (java.net.URL(imageUrl).openConnection() as java.net.HttpURLConnection).apply {
-                      connectTimeout = 10000
-                      readTimeout = 15000
-                      setRequestProperty("User-Agent", "ServiceYarAndroid/1.0")
-                  }
-                  imageConnection!!.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
-              } catch (_: Exception) {
-                  null
-              } finally {
-                  imageConnection?.disconnect()
-              }
+                  connection = java.net.URL(imageUrl).openConnection() as java.net.HttpURLConnection
+                  connection!!.connectTimeout = 10000
+                  connection!!.readTimeout = 15000
+                  connection!!.setRequestProperty("User-Agent", "ServiceYarAndroid/1.0")
+                  connection!!.inputStream.use { BitmapFactory.decodeStream(it) }
+              } catch (_: Exception) { null } finally { connection?.disconnect() }
           }
-
           @Composable
           private fun VehiclePhoto(plate: String, make: String, model: String, year: String) {
-              val vehicleBitmap by produceState<Bitmap?>(null, make, model, year) {
-                  value = withContext(Dispatchers.IO) { fetchVehiclePhoto(make, model, year) }
-              }
+              val bitmap by produceState<Bitmap?>(null, make, model, year) { value = withContext(Dispatchers.IO) { fetchVehiclePhoto(make, model, year) } }
               Box(Modifier.width(112.dp).height(74.dp)) {
-                  if (vehicleBitmap != null) {
-                      Image(vehicleBitmap!!.asImageBitmap(), contentDescription = "تصویر آنلاین خودرو",
-                          modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                  } else {
-                      Surface(color = Color(0xFF263B43), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxSize()) {
-                          Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))
-                      }
-                  }
-                  Surface(color = Color.White, shape = RoundedCornerShape(4.dp),
-                      modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp)) {
-                      Text(plate.replace("|", " • "), color = Color(0xFF17212B), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                          modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                  if (bitmap != null) Image(bitmap!!.asImageBitmap(), contentDescription = "تصویر خودرو", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                  else Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر جایگزین خودرو", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                  Surface(color = Color.White, shape = RoundedCornerShape(4.dp), modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp)) {
+                      Text(plate.replace("|", " • "), color = Color(0xFF17212B), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                   }
               }
           }'''
-          s = s[:helper_start] + helper + "\n"
+          s = s.rstrip() + "\n\n" + helper + "\n"
           p.write_text(s)
 
           # Online image lookup needs network access; no photo is selected or uploaded by the user.
