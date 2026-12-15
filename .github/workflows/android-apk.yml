@@ -956,13 +956,11 @@ jobs:
           s = s.replace('            context.getSharedPreferences("vehicle_photos", android.content.Context.MODE_PRIVATE).edit().putString(plate, photoUri?.toString()).apply()\n', '')
 
           # The card image is looked up online using the saved vehicle make/model/year.
-          s = s.replace('VehiclePhoto(v.plate)', 'VehiclePhoto(v.plate, v.make, v.model, v.year)')
-          if 'VehiclePhoto(v.plate, v.make, v.model, v.year)' not in s:
-              raise SystemExit("Vehicle card photo call not found")
-
-          old_art = 'Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر خودرو", modifier = Modifier.width(112.dp).height(74.dp))'
-          if old_art not in s: raise SystemExit("Dashboard vehicle artwork call not found")
-          s = s.replace(old_art, 'VehiclePhoto(v.plate, v.make, v.model, v.year)', 1)
+          # Replace the actual vehicle-card icon from the current source.
+          old_icon = 'Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))'
+          if old_icon not in s:
+              raise SystemExit("Vehicle card icon not found")
+          s = s.replace(old_icon, 'VehiclePhoto(v.plate, v.make, v.model, v.year)', 1)
           imports = ["import android.graphics.Bitmap", "import android.graphics.BitmapFactory", "import androidx.compose.runtime.produceState", "import androidx.compose.ui.graphics.asImageBitmap", "import androidx.compose.foundation.Image", "import androidx.compose.ui.layout.ContentScale", "import kotlinx.coroutines.Dispatchers", "import kotlinx.coroutines.withContext"]
           for item in imports:
               if item not in s:
