@@ -957,9 +957,9 @@ jobs:
 
           # The card image is looked up online using the saved vehicle make/model/year.
           # Replace the actual vehicle-card icon from the current source.
-          old_icon = 'Icon(Icons.Default.DirectionsCar, null, tint = Teal, modifier = Modifier.padding(14.dp).size(28.dp))'
+          old_icon = 'Image(painter = painterResource(id = R.drawable.vehicle_illustration), contentDescription = "تصویر خودرو", modifier = Modifier.width(112.dp).height(74.dp))'
           if old_icon not in s:
-              raise SystemExit("Vehicle card icon not found")
+              raise SystemExit("Vehicle illustration replacement target not found")
           s = s.replace(old_icon, 'VehiclePhoto(v.plate, v.make, v.model, v.year)', 1)
           imports = ["import android.graphics.Bitmap", "import android.graphics.BitmapFactory", "import androidx.compose.runtime.produceState", "import androidx.compose.ui.graphics.asImageBitmap", "import androidx.compose.foundation.Image", "import androidx.compose.ui.layout.ContentScale", "import kotlinx.coroutines.Dispatchers", "import kotlinx.coroutines.withContext"]
           for item in imports:
