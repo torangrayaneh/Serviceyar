@@ -1049,7 +1049,7 @@ jobs:
               }
           }'''
           if 'private fun VehiclePhoto(plate: String)' not in s:
-              s += "\\n\\n" + helper
+              s += "\n\n" + helper
           p.write_text(s)
           PY
       - name: Build debug APK
