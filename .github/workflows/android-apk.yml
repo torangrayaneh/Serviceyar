@@ -1272,6 +1272,125 @@ jobs:
               raise SystemExit("History screen navigation target not found")
           p.write_text(s)
           PY
+      - name: Convert service log into automatic report
+        working-directory: ServiceYar
+        run: |
+          cat > app/src/main/java/ir/toranj/serviceyar/ServiceLogScreen.kt <<'KOTLIN'
+          package ir.toranj.serviceyar
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.horizontalScroll
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextAlign
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.lifecycle.compose.collectAsStateWithLifecycle
+          import ir.toranj.serviceyar.data.AppDatabase
+          import ir.toranj.serviceyar.data.Maintenance
+          import ir.toranj.serviceyar.data.Vehicle
+          import kotlinx.coroutines.flow.flowOf
+
+          private val ReportBlue = Color(0xFF0877B8)
+          private val ReportNavy = Color(0xFF164D83)
+          private val ReportLine = Color(0xFF254D79)
+          private val ReportPaper = Color(0xFFF8FAFC)
+          private val ReportInk = Color(0xFF17212B)
+
+          private fun reportFa(value: String): String = value.map { ch ->
+              if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
+          }.joinToString("")
+
+          @OptIn(ExperimentalMaterial3Api::class)
+          @Composable
+          fun ServiceLogScreen(modifier: Modifier, vehicles: List<Vehicle>, db: AppDatabase) {
+              var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
+              val selectedVehicle = vehicles.firstOrNull { it.id == selectedVehicleId } ?: vehicles.firstOrNull()
+              var expanded by remember { mutableStateOf(false) }
+              val records by (selectedVehicle?.let { db.maintenanceDao().observeForVehicle(it.id) }
+                  ?: flowOf(emptyList<Maintenance>())).collectAsStateWithLifecycle(initialValue = emptyList())
+              val reportRecords = records.filterNot { it.note.startsWith("SERVICE_LOG|") }
+
+              Column(modifier.fillMaxSize().background(ReportPaper).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Surface(color = ReportNavy, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                      Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                          Text("گزارش سرویس خودرو", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                          Text("گزارش خودکار از سرویس‌های ثبت‌شده", color = Color(0xFFD9ECFA), fontSize = 11.sp)
+                      }
+                  }
+                  ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+                      OutlinedTextField(value = selectedVehicle?.let { "\${it.title} • \${it.plate.replace("|", " ")}" } ?: "ابتدا خودرو را ثبت کنید",
+                          onValueChange = {}, readOnly = true, singleLine = true, label = { Text("خودرو") },
+                          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                      ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                          vehicles.forEach { v -> DropdownMenuItem(text = { Text("\${v.title} • \${v.plate.replace("|", " ")}") }, onClick = { selectedVehicleId = v.id; expanded = false }) }
+                      }
+                  }
+                  if (selectedVehicle != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                      ReportInfoCard("خودرو", selectedVehicle.title, Modifier.weight(1f))
+                      ReportInfoCard("پلاک", selectedVehicle.plate.replace("|", " "), Modifier.weight(1f))
+                      ReportInfoCard("کیلومتر فعلی", reportFa(selectedVehicle.odometer.toString()), Modifier.weight(1f))
+                  }
+                  Text("سوابق سرویس ثبت‌شده", color = ReportNavy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                  Text("این جدول فقط از اطلاعات ثبت‌شده در بخش سرویس‌ها خوانده می‌شود و در این صفحه قابل ویرایش نیست.", color = Color(0xFF64748B), fontSize = 11.sp)
+                  Row(Modifier.horizontalScroll(rememberScrollState())) {
+                      ReportHeader("شرح سرویس", 140.dp); ReportHeader("تاریخ", 100.dp); ReportHeader("کیلومتر انجام", 112.dp)
+                      ReportHeader("فاصله بعدی", 100.dp); ReportHeader("کیلومتر بعدی", 112.dp); ReportHeader("هزینه", 110.dp)
+                  }
+                  if (reportRecords.isEmpty()) {
+                      Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                          Text("هنوز سرویسی برای این خودرو ثبت نشده است. پس از ثبت سرویس در بخش اصلی، گزارش به‌صورت خودکار تکمیل می‌شود.", color = Color(0xFF64748B), fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                      }
+                  } else reportRecords.forEach { item ->
+                      Row(Modifier.horizontalScroll(rememberScrollState())) {
+                          ReportValue(item.title, 140.dp); ReportValue(item.lastDate, 100.dp)
+                          ReportValue(reportFa(item.lastOdometer.toString()), 112.dp)
+                          ReportValue(if (item.intervalKm > 0) reportFa(item.intervalKm.toString()) else "—", 100.dp)
+                          ReportValue(if (item.intervalKm > 0) reportFa(item.nextKm().toString()) else "—", 112.dp)
+                          ReportValue(if (item.cost > 0) reportFa("%,d".format(item.cost)) else "—", 110.dp)
+                      }
+                  }
+                  val nextRecord = reportRecords.filter { it.intervalKm > 0 }.minByOrNull { it.nextKm() }
+                  Surface(color = Color(0xFFEAF3FA), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                      Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                          Text("وضعیت سرویس بعدی", color = ReportNavy, fontWeight = FontWeight.Bold)
+                          Text(if (nextRecord == null) "برای نمایش موعد بعدی، هنگام ثبت سرویس فاصله کیلومتری را وارد کنید." else "\${nextRecord.title} • کیلومتر \${reportFa(nextRecord.nextKm().toString())}", color = ReportInk, fontSize = 12.sp)
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          private fun ReportInfoCard(title: String, value: String, modifier: Modifier = Modifier) {
+              Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = modifier.border(1.dp, Color(0xFFD9E2EC), RoundedCornerShape(10.dp))) {
+                  Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                      Text(title, color = Color(0xFF64748B), fontSize = 10.sp)
+                      Text(value, color = ReportInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                  }
+              }
+          }
+          @Composable
+          private fun ReportHeader(label: String, width: androidx.compose.ui.unit.Dp) {
+              Box(Modifier.width(width).height(58.dp).background(ReportBlue).border(1.dp, Color.White), contentAlignment = Alignment.Center) {
+                  Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+              }
+          }
+          @Composable
+          private fun ReportValue(value: String, width: androidx.compose.ui.unit.Dp) {
+              Box(Modifier.width(width).height(54.dp).background(Color.White).border(1.dp, ReportLine).padding(4.dp), contentAlignment = Alignment.Center) {
+                  Text(value, color = ReportInk, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2)
+              }
+          }
+          KOTLIN
       - name: Build debug APK
         working-directory: ServiceYar
         run: gradle --no-daemon assembleDebug
