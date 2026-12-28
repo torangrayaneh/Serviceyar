@@ -1328,11 +1328,11 @@ jobs:
                       }
                   }
                   ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                      OutlinedTextField(value = selectedVehicle?.let { "\${it.title} • \${it.plate.replace("|", " ")}" } ?: "ابتدا خودرو را ثبت کنید",
+                      OutlinedTextField(value = selectedVehicle?.let { "${it.title} • ${it.plate.replace("|", " ")}" } ?: "ابتدا خودرو را ثبت کنید",
                           onValueChange = {}, readOnly = true, singleLine = true, label = { Text("خودرو") },
                           trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                       ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                          vehicles.forEach { v -> DropdownMenuItem(text = { Text("\${v.title} • \${v.plate.replace("|", " ")}") }, onClick = { selectedVehicleId = v.id; expanded = false }) }
+                          vehicles.forEach { v -> DropdownMenuItem(text = { Text("${v.title} • ${v.plate.replace("|", " ")}") }, onClick = { selectedVehicleId = v.id; expanded = false }) }
                       }
                   }
                   if (selectedVehicle != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1363,7 +1363,7 @@ jobs:
                   Surface(color = Color(0xFFEAF3FA), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                       Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                           Text("وضعیت سرویس بعدی", color = ReportNavy, fontWeight = FontWeight.Bold)
-                          Text(if (nextRecord == null) "برای نمایش موعد بعدی، هنگام ثبت سرویس فاصله کیلومتری را وارد کنید." else "\${nextRecord.title} • کیلومتر \${reportFa(nextRecord.nextKm().toString())}", color = ReportInk, fontSize = 12.sp)
+                          Text(if (nextRecord == null) "برای نمایش موعد بعدی، هنگام ثبت سرویس فاصله کیلومتری را وارد کنید." else "${nextRecord.title} • کیلومتر ${reportFa(nextRecord.nextKm().toString())}", color = ReportInk, fontSize = 12.sp)
                       }
                   }
               }
