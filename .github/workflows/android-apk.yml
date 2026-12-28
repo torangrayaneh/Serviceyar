@@ -1018,6 +1018,260 @@ jobs:
                             "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <uses-permission android:name=\"android.permission.INTERNET\"/>", 1)
           manifest.write_text(m)
           PY
+      - name: Add paper-style service log screen
+        working-directory: ServiceYar
+        run: |
+          cat > app/src/main/java/ir/toranj/serviceyar/ServiceLogScreen.kt <<'KOTLIN'
+          package ir.toranj.serviceyar
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.horizontalScroll
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.graphicsLayer
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextAlign
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.lifecycle.compose.collectAsStateWithLifecycle
+          import ir.toranj.serviceyar.data.AppDatabase
+          import ir.toranj.serviceyar.data.Maintenance
+          import ir.toranj.serviceyar.data.Vehicle
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.flow.flowOf
+          import kotlinx.coroutines.launch
+
+          private val LogBlue = Color(0xFF0877B8)
+          private val LogBlueDark = Color(0xFF164D83)
+          private val LogLine = Color(0xFF254D79)
+          private val LogPaper = Color(0xFFF8FAFC)
+          private val LogInk = Color(0xFF17212B)
+
+          private fun logDigits(value: String): String = value.map { ch ->
+              when (ch) {
+                  in '۰'..'۹' -> ('0'.code + (ch - '۰')).toChar()
+                  in '٠'..'٩' -> ('0'.code + (ch - '٠')).toChar()
+                  else -> ch
+              }
+          }.joinToString("")
+
+          private fun logPersian(value: String): String = value.map { ch ->
+              if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
+          }.joinToString("")
+
+          @OptIn(ExperimentalMaterial3Api::class)
+          @Composable
+          fun ServiceLogScreen(modifier: Modifier, vehicles: List<Vehicle>, db: AppDatabase) {
+              val scope = rememberCoroutineScope()
+              var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
+              val selectedVehicle = vehicles.firstOrNull { it.id == selectedVehicleId } ?: vehicles.firstOrNull()
+              var expanded by remember { mutableStateOf(false) }
+              var currentKm by remember { mutableStateOf("") }
+              var serviceDate by remember { mutableStateOf("") }
+              var method by remember { mutableStateOf("") }
+              var dieselFilter by remember { mutableStateOf(false) }
+              var airFilter by remember { mutableStateOf(false) }
+              var oilFilter by remember { mutableStateOf(false) }
+              var cabinFilter by remember { mutableStateOf(false) }
+              var nextKm by remember { mutableStateOf("") }
+              var message by remember { mutableStateOf("") }
+              val records by (selectedVehicle?.let { db.maintenanceDao().observeForVehicle(it.id) }
+                  ?: flowOf(emptyList<Maintenance>())).collectAsStateWithLifecycle(initialValue = emptyList())
+              val formRecords = records.filter { it.note.startsWith("SERVICE_LOG|") }
+              val currentValue = logDigits(currentKm).filter(Char::isDigit).toIntOrNull()
+              val nextValue = logDigits(nextKm).filter(Char::isDigit).toIntOrNull()
+              val canSave = selectedVehicle != null && currentValue != null && nextValue != null &&
+                  nextValue > currentValue && serviceDate.isNotBlank()
+
+              Column(
+                  modifier = modifier.fillMaxSize().background(LogPaper).verticalScroll(rememberScrollState()).padding(12.dp),
+                  verticalArrangement = Arrangement.spacedBy(10.dp)
+              ) {
+                  Surface(color = LogBlueDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                      Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                          Text("دفتر ثبت سرویس خودرو", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                          Text("سوابق سرویس و کیلومتر بعدی", color = Color(0xFFD9ECFA), fontSize = 11.sp)
+                      }
+                  }
+
+                  ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+                      OutlinedTextField(
+                          value = selectedVehicle?.let { "${it.title}  •  ${it.plate.replace("|", " ")}" } ?: "ابتدا خودرو را ثبت کنید",
+                          onValueChange = {}, readOnly = true, singleLine = true,
+                          label = { Text("خودرو") },
+                          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                          modifier = Modifier.menuAnchor().fillMaxWidth()
+                      )
+                      ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                          vehicles.forEach { v ->
+                              DropdownMenuItem(text = { Text("${v.title} • ${v.plate.replace("|", " ")}") }, onClick = {
+                                  selectedVehicleId = v.id
+                                  expanded = false
+                                  currentKm = v.odometer.toString()
+                                  nextKm = ""
+                              })
+                          }
+                      }
+                  }
+
+                  Text("فرم ثبت سرویس", color = LogBlueDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+                  Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.Top) {
+                      LogHeaderCell("شماره کیلومتر فعلی", 112.dp)
+                      LogHeaderCell("تاریخ", 96.dp)
+                      LogHeaderCell("روش", 100.dp)
+                      LogHeaderCell("فیلتر گازوئیل", 88.dp)
+                      LogHeaderCell("فیلتر هوا", 88.dp)
+                      LogHeaderCell("فیلتر روغن", 88.dp)
+                      LogHeaderCell("فیلتر کابین", 88.dp)
+                      LogHeaderCell("شماره کیلومتر بعدی", 112.dp)
+                  }
+
+                  Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                      LogInputCell(currentKm, { currentKm = logDigits(it).filter(Char::isDigit).take(9); if (nextKm.isBlank()) nextKm = ((logDigits(it).filter(Char::isDigit).toIntOrNull() ?: 0) + 5000).toString() }, 112.dp, "کیلومتر", true)
+                      LogInputCell(serviceDate, { serviceDate = it.take(10) }, 96.dp, "۱۴۰۵/۰۹/۰۱")
+                      LogInputCell(method, { method = it.take(30) }, 100.dp, "مثلاً تعویض")
+                      LogCheckCell(dieselFilter, { dieselFilter = it })
+                      LogCheckCell(airFilter, { airFilter = it })
+                      LogCheckCell(oilFilter, { oilFilter = it })
+                      LogCheckCell(cabinFilter, { cabinFilter = it })
+                      LogInputCell(nextKm, { nextKm = logDigits(it).filter(Char::isDigit).take(9) }, 112.dp, "کیلومتر", true)
+                  }
+
+                  Button(
+                      onClick = {
+                          val current = currentValue ?: return@Button
+                          val next = nextValue ?: return@Button
+                          val note = listOf("SERVICE_LOG", method.ifBlank { "ثبت نشده" },
+                              if (dieselFilter) "1" else "0", if (airFilter) "1" else "0",
+                              if (oilFilter) "1" else "0", if (cabinFilter) "1" else "0",
+                              next.toString()).joinToString("|")
+                          scope.launch(Dispatchers.IO) {
+                              db.maintenanceDao().insert(
+                                  Maintenance(
+                                      vehicleId = selectedVehicle!!.id,
+                                      title = "فرم سرویس دوره‌ای",
+                                      lastDate = serviceDate,
+                                      lastOdometer = current,
+                                      intervalKm = next - current,
+                                      intervalMonths = 0,
+                                      note = note
+                                  )
+                              )
+                          }
+                          message = "ردیف سرویس ذخیره شد."
+                          serviceDate = ""
+                          method = ""
+                          dieselFilter = false
+                          airFilter = false
+                          oilFilter = false
+                          cabinFilter = false
+                          currentKm = next.toString()
+                          nextKm = (next + 5000).toString()
+                      },
+                      enabled = canSave,
+                      modifier = Modifier.fillMaxWidth(),
+                      colors = ButtonDefaults.buttonColors(containerColor = LogBlueDark)
+                  ) { Text("ثبت ردیف در سوابق") }
+
+                  if (message.isNotBlank()) Text(message, color = Color(0xFF16734A), fontSize = 12.sp)
+
+                  Text("سوابق ثبت‌شده", color = LogBlueDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                  Row(Modifier.horizontalScroll(rememberScrollState())) {
+                      LogHeaderCell("شماره کیلومتر فعلی", 112.dp)
+                      LogHeaderCell("تاریخ", 96.dp)
+                      LogHeaderCell("روش", 100.dp)
+                      LogHeaderCell("فیلتر گازوئیل", 88.dp)
+                      LogHeaderCell("فیلتر هوا", 88.dp)
+                      LogHeaderCell("فیلتر روغن", 88.dp)
+                      LogHeaderCell("فیلتر کابین", 88.dp)
+                      LogHeaderCell("شماره کیلومتر بعدی", 112.dp)
+                  }
+                  if (formRecords.isEmpty()) {
+                      Text("هنوز ردیفی ثبت نشده است.", color = Color(0xFF64748B), modifier = Modifier.padding(8.dp))
+                  } else {
+                      formRecords.forEach { item ->
+                          val parts = item.note.split("|")
+                          Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                              LogValueCell(logPersian(item.lastOdometer.toString()), 112.dp)
+                              LogValueCell(item.lastDate, 96.dp)
+                              LogValueCell(parts.getOrElse(1) { "" }, 100.dp)
+                              LogValueCell(if (parts.getOrElse(2) { "0" } == "1") "✓" else "—", 88.dp)
+                              LogValueCell(if (parts.getOrElse(3) { "0" } == "1") "✓" else "—", 88.dp)
+                              LogValueCell(if (parts.getOrElse(4) { "0" } == "1") "✓" else "—", 88.dp)
+                              LogValueCell(if (parts.getOrElse(5) { "0" } == "1") "✓" else "—", 88.dp)
+                              LogValueCell(logPersian(item.nextKm().toString()), 112.dp)
+                          }
+                      }
+                  }
+                  Text("برای مشاهده همه ستون‌ها، جدول را به چپ و راست بکشید.", color = Color(0xFF64748B), fontSize = 11.sp)
+              }
+          }
+
+          @Composable
+          private fun LogHeaderCell(label: String, width: androidx.compose.ui.unit.Dp) {
+              Box(
+                  Modifier.width(width).height(108.dp).background(LogBlue).border(1.dp, Color.White),
+                  contentAlignment = Alignment.Center
+              ) {
+                  Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                      textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { rotationZ = -90f })
+              }
+          }
+
+          @Composable
+          private fun LogInputCell(value: String, onChange: (String) -> Unit, width: androidx.compose.ui.unit.Dp, hint: String, numeric: Boolean = false) {
+              Box(Modifier.width(width).height(68.dp).background(Color.White).border(1.dp, LogLine).padding(3.dp), contentAlignment = Alignment.Center) {
+                  OutlinedTextField(
+                      value = value, onValueChange = onChange, singleLine = true,
+                      placeholder = { Text(hint, fontSize = 9.sp, textAlign = TextAlign.Center) },
+                      textStyle = androidx.compose.ui.text.TextStyle(color = LogInk, fontSize = 11.sp, textAlign = TextAlign.Center),
+                      modifier = Modifier.fillMaxWidth(),
+                      keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                          keyboardType = if (numeric) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Text
+                      ),
+                      colors = OutlinedTextFieldDefaults.colors(
+                          focusedBorderColor = LogBlue, unfocusedBorderColor = Color(0xFFD6DFEA),
+                          focusedTextColor = LogInk, unfocusedTextColor = LogInk
+                      )
+                  )
+              }
+          }
+
+          @Composable
+          private fun LogCheckCell(checked: Boolean, onChecked: (Boolean) -> Unit) {
+              Box(Modifier.width(88.dp).height(68.dp).background(Color.White).border(1.dp, LogLine), contentAlignment = Alignment.Center) {
+                  Checkbox(checked = checked, onCheckedChange = onChecked, colors = CheckboxDefaults.colors(checkedColor = LogBlue))
+              }
+          }
+
+          @Composable
+          private fun LogValueCell(value: String, width: androidx.compose.ui.unit.Dp) {
+              Box(Modifier.width(width).height(54.dp).background(Color.White).border(1.dp, LogLine).padding(3.dp), contentAlignment = Alignment.Center) {
+                  Text(value, color = LogInk, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2)
+              }
+          }
+          KOTLIN
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          s = p.read_text()
+          old = "2 -> HistoryScreen(Modifier.padding(padding), vehicles, db)"
+          new = "2 -> ServiceLogScreen(Modifier.padding(padding), vehicles, db)"
+          if old in s:
+              s = s.replace(old, new, 1)
+          elif new not in s:
+              raise SystemExit("History screen navigation target not found")
+          p.write_text(s)
+          PY
       - name: Build debug APK
         working-directory: ServiceYar
         run: gradle --no-daemon assembleDebug
