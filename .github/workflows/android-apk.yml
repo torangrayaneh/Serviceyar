@@ -35,6 +35,149 @@ jobs:
           grep -R -n -E 'data class|@Entity|@Dao|RoomDatabase|SharedPreferences|DataStore|ServiceRecord|History' app/src/main/java --include='*.kt' || true
           echo "=== MANIFEST ==="
           cat app/src/main/AndroidManifest.xml
+      - name: Add radial motion menu
+        working-directory: ServiceYar
+        run: |
+          mkdir -p app/src/main/java/ir/toranj/serviceyar
+          cat > app/src/main/java/ir/toranj/serviceyar/RadialNavigation.kt <<'KOTLIN'
+          package ir.toranj.serviceyar
+          
+          import androidx.compose.animation.core.animateFloatAsState
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.scale
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.vector.ImageVector
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.geometry.Size
+          
+          private data class RadialEntry(val title: String, val icon: ImageVector, val tab: Int, val add: Boolean = false)
+          
+          @Composable
+          fun RadialNavigation(selectedTab: Int, onNavigate: (Int) -> Unit, onAdd: () -> Unit) {
+              val entries = listOf(
+                  RadialEntry("خانه", Icons.Default.Home, 0),
+                  RadialEntry("خودروها", Icons.Default.DirectionsCar, 0),
+                  RadialEntry("سرویس", Icons.Default.Build, 1),
+                  RadialEntry("سوابق", Icons.Default.History, 2),
+                  RadialEntry("گزارش", Icons.Default.Description, 2),
+                  RadialEntry("یادآوری", Icons.Default.Notifications, 2),
+                  RadialEntry("تنظیمات", Icons.Default.Settings, 3),
+                  RadialEntry("افزودن", Icons.Default.Add, 0, true)
+              )
+              var active by remember { mutableIntStateOf(when (selectedTab) { 1 -> 2; 2 -> 4; 3 -> 6; else -> 0 }) }
+              LaunchedEffect(selectedTab) { active = when (selectedTab) { 1 -> 2; 2 -> 4; 3 -> 6; else -> 0 } }
+              val pale = Color(0xFFE9ECF5)
+              val dark = Color(0xFF17202B)
+              Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                  Box(Modifier.fillMaxWidth().height(310.dp), contentAlignment = Alignment.Center) {
+                      Canvas(Modifier.size(286.dp)) {
+                          val d = size.minDimension
+                          val pad = d * 0.045f
+                          entries.indices.forEach { i ->
+                              drawArc(
+                                  color = if (i == active) dark else pale,
+                                  startAngle = -112.5f + i * 45f,
+                                  sweepAngle = 41.5f,
+                                  useCenter = true,
+                                  topLeft = Offset(pad, pad),
+                                  size = Size(d - pad * 2, d - pad * 2)
+                              )
+                          }
+                          drawCircle(Color.White, radius = d * 0.265f, center = Offset(d / 2f, d / 2f))
+                          for (i in 0 until 48) {
+                              val angle = Math.toRadians((i * 7.5 - 90.0))
+                              val r1 = d * 0.49f
+                              val r2 = if (i % 3 == 0) d * 0.525f else d * 0.505f
+                              drawLine(Color(0xFFB8BECC), Offset(d/2 + kotlin.math.cos(angle).toFloat()*r1, d/2 + kotlin.math.sin(angle).toFloat()*r1), Offset(d/2 + kotlin.math.cos(angle).toFloat()*r2, d/2 + kotlin.math.sin(angle).toFloat()*r2), strokeWidth = 1.2f)
+                          }
+                      }
+                      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                          Text("سرویس‌یار", color = dark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                          Text("مدیریت هوشمند خودرو", color = Color(0xFF657080), fontSize = 11.sp)
+                          Text("انتخاب بخش", color = Color(0xFF8992A0), fontSize = 10.sp)
+                      }
+                      val placements = listOf(
+                          Alignment.TopCenter to Modifier.offset(y = 8.dp),
+                          Alignment.TopEnd to Modifier.offset(x = (-52).dp, y = 42.dp),
+                          Alignment.CenterEnd to Modifier.offset(x = (-10).dp),
+                          Alignment.BottomEnd to Modifier.offset(x = (-52).dp, y = (-42).dp),
+                          Alignment.BottomCenter to Modifier.offset(y = (-7).dp),
+                          Alignment.BottomStart to Modifier.offset(x = 52.dp, y = (-42).dp),
+                          Alignment.CenterStart to Modifier.offset(x = 10.dp),
+                          Alignment.TopStart to Modifier.offset(x = 52.dp, y = 42.dp)
+                      )
+                      entries.forEachIndexed { index, entry ->
+                          val scale by animateFloatAsState(if (active == index) 1.12f else 1f, label = "radialScale")
+                          Column(
+                              modifier = Modifier.align(placements[index].first).then(placements[index].second).width(62.dp).scale(scale),
+                              horizontalAlignment = Alignment.CenterHorizontally
+                          ) {
+                              Surface(
+                                  modifier = Modifier.size(43.dp),
+                                  shape = CircleShape,
+                                  color = if (active == index) Color(0xFF202A38) else Color(0xFFF7F8FC),
+                                  shadowElevation = if (active == index) 8.dp else 1.dp,
+                                  onClick = {
+                                      active = index
+                                      if (entry.add) onAdd() else onNavigate(entry.tab)
+                                  }
+                              ) {
+                                  Box(contentAlignment = Alignment.Center) {
+                                      Icon(entry.icon, contentDescription = entry.title, tint = if (active == index) Color.White else dark, modifier = Modifier.size(20.dp))
+                                  }
+                              }
+                              Text(entry.title, color = if (active == index) dark else Color(0xFF596273), fontSize = 9.sp, fontWeight = if (active == index) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                          }
+                      }
+                  }
+                  Surface(color = Color(0xFF18212B), shape = CircleShape, modifier = Modifier.padding(top = 2.dp)) {
+                      Row(Modifier.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                          Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF35C6B0), modifier = Modifier.size(17.dp))
+                          Spacer(Modifier.width(8.dp))
+                          Text("Focus", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                          Spacer(Modifier.width(16.dp))
+                          Text("Quick access", color = Color(0xFFABB4C1), fontSize = 10.sp)
+                      }
+                  }
+              }
+          }
+          
+          KOTLIN
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/ir/toranj/serviceyar/MainActivity.kt")
+          s = p.read_text()
+          old_call = '0 -> Dashboard(Modifier.padding(padding), vehicles, onAdd = { showAdd = true }, onSelect = { selectedVehicle = it })'
+          new_call = '0 -> Dashboard(Modifier.padding(padding), vehicles, onAdd = { showAdd = true }, onSelect = { selectedVehicle = it }, selectedTab = selectedTab, onNavigate = { selectedTab = it })'
+          if old_call in s:
+              s = s.replace(old_call, new_call, 1)
+          elif new_call not in s:
+              raise SystemExit("Dashboard call not found")
+          old_sig = 'private fun Dashboard(modifier: Modifier, vehicles: List<Vehicle>, onAdd: () -> Unit, onSelect: (Long) -> Unit)'
+          new_sig = 'private fun Dashboard(modifier: Modifier, vehicles: List<Vehicle>, onAdd: () -> Unit, onSelect: (Long) -> Unit, selectedTab: Int, onNavigate: (Int) -> Unit)'
+          if old_sig in s:
+              s = s.replace(old_sig, new_sig, 1)
+          elif new_sig not in s:
+              raise SystemExit("Dashboard signature not found")
+          marker = '    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {'
+          insert = marker + '\\n        item { RadialNavigation(selectedTab = selectedTab, onNavigate = onNavigate, onAdd = onAdd) }'
+          if marker in s:
+              s = s.replace(marker, insert, 1)
+          elif 'RadialNavigation(selectedTab = selectedTab' not in s:
+              raise SystemExit("Dashboard list insertion point not found")
+          p.write_text(s)
+          PY
       - name: Fix Android build settings and service clicks
         working-directory: ServiceYar
         run: |
